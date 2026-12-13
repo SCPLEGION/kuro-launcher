@@ -315,6 +315,14 @@ pub struct AppSettings {
     /// The player's own library categories, like Steam collections.
     #[serde(default)]
     pub collections: Vec<GameCollection>,
+    /// Active dev theme id (src/themes/dev/<id>); empty = default look.
+    #[serde(default)]
+    pub dev_theme: String,
+    #[serde(default)]
+    pub dev_themes_unlocked: bool,
+    /// Per-theme toggles, keyed "<theme>.<option>".
+    #[serde(default)]
+    pub dev_theme_options: HashMap<String, bool>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -367,6 +375,9 @@ impl Default for AppSettings {
             gamepad_enabled: true,
             gamepad_home_shortcut: true,
             collections: Vec::new(),
+            dev_theme: String::new(),
+            dev_themes_unlocked: false,
+            dev_theme_options: HashMap::new(),
         }
     }
 }

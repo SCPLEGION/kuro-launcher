@@ -1237,6 +1237,21 @@ pub fn update_preferences(
 }
 
 #[tauri::command]
+pub fn update_dev_theme(
+    app: AppHandle,
+    theme: String,
+    unlocked: bool,
+    options: HashMap<String, bool>,
+) -> Result<AppSettings, String> {
+    let mut settings = load_settings(&app);
+    settings.dev_theme = theme.trim().to_string();
+    settings.dev_themes_unlocked = unlocked;
+    settings.dev_theme_options = options;
+    save_settings_to_disk(&app, &settings)?;
+    Ok(settings)
+}
+
+#[tauri::command]
 pub fn update_profile_customization(
     app: AppHandle,
     profile: ProfileCustomization,

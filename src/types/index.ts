@@ -179,6 +179,9 @@ export interface AppSettings {
   gamepad_enabled?: boolean;
   gamepad_home_shortcut?: boolean;
   collections?: GameCollection[];
+  dev_theme?: string;
+  dev_themes_unlocked?: boolean;
+  dev_theme_options?: Record<string, boolean>;
 }
 
 export interface SteamProfile {
