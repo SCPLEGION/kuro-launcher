@@ -515,6 +515,23 @@ export default function App() {
     }
   }, [showUninstalledSteam, uninstalledSteamGames.length, loadUninstalledSteam]);
 
+  // Playtime stats cover every owned game, not only installed ones.
+  const triedUninstalledForStats = useRef(false);
+  useEffect(() => {
+    if (viewMode === "settings" && uninstalledSteamGames.length === 0 && !triedUninstalledForStats.current) {
+      triedUninstalledForStats.current = true;
+      void loadUninstalledSteam(false);
+    }
+  }, [viewMode, uninstalledSteamGames.length, loadUninstalledSteam]);
+
+  const activityGames = useMemo(() => {
+    const ids = new Set(games.map((g) => g.id));
+    const played = uninstalledSteamGames.filter(
+      (g) => !ids.has(g.id) && (g.playtime_minutes > 0 || g.last_played > 0)
+    );
+    return played.length > 0 ? [...games, ...played] : games;
+  }, [games, uninstalledSteamGames]);
+
   const handleToggleShowUninstalled = () => {
     setShowUninstalledSteam((prev) => {
       const next = !prev;
@@ -1412,6 +1429,7 @@ export default function App() {
                 analytics={analytics}
                 initialTab={settingsTab}
                 games={games}
+                activityGames={activityGames}
                 steamPath={steamPath}
                 epicPath={epicPath}
                 profile={social?.profile ?? null}

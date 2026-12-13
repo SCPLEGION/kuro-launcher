@@ -245,6 +245,8 @@ interface SettingsViewProps {
   analytics: PlaytimeAnalytics;
   initialTab?: SettingsTab;
   games: Game[];
+  /** Installed games plus played-but-uninstalled Steam games, for playtime stats. */
+  activityGames: Game[];
   steamPath: string | null;
   epicPath: string | null;
   profile: SteamProfile | null;
@@ -278,6 +280,7 @@ export function SettingsView({
   analytics,
   initialTab = "activity",
   games,
+  activityGames,
   steamPath,
   epicPath,
   profile,
@@ -551,7 +554,7 @@ export function SettingsView({
               <div className="flex flex-col gap-5 pb-6">
                 {/* 4 Editorial Mini-Chart KPI Cards (Frosted Glass + Interactive) */}
                 <ActivityKpiGrid
-                  games={games}
+                  games={activityGames}
                   dailyTotals={analytics.daily_totals}
                   totalSessions={analytics.total_sessions}
                   avgSessionMins={analytics.avg_session_mins}
@@ -561,7 +564,7 @@ export function SettingsView({
                 {/* Streamlined Single-Period Interactive Per-Game Chart */}
                 <div ref={perGameChartRef}>
                   <PerGameInteractiveChart
-                    games={games}
+                    games={activityGames}
                     gameDailyMinutes={analytics.game_daily_minutes}
                     palette={settings.accent_palette ?? "mono"}
                   />
@@ -569,7 +572,7 @@ export function SettingsView({
 
                 {/* Monthly Wrapped Recap Card */}
                 <MonthlyWrappedCard
-                  games={games}
+                  games={activityGames}
                   analytics={analytics}
                   palette={settings.accent_palette ?? "mono"}
                 />
@@ -577,7 +580,7 @@ export function SettingsView({
                 {/* 52-week Real Minutes Heatmap */}
                 <div className="rounded-2xl bg-white/[0.05] p-5">
                   <ActivityHeatmap
-                    games={games}
+                    games={activityGames}
                     dailyMinutes={analytics.daily_totals}
                     palette={settings.accent_palette ?? "mono"}
                   />
@@ -585,7 +588,7 @@ export function SettingsView({
 
                 {/* 180-deg Tick-Mark Activity Performance Gauge (moved below calendar) */}
                 <ActivityPerformanceGauge
-                  games={games}
+                  games={activityGames}
                   dailyTotals={analytics.daily_totals}
                   gameDailyMinutes={analytics.game_daily_minutes}
                   palette={settings.accent_palette ?? "mono"}
@@ -613,7 +616,7 @@ export function SettingsView({
                 {/* Real Timestamped Sessions Timeline */}
                 <RecentSessionsList
                   sessions={analytics.recent_sessions}
-                  games={games}
+                  games={activityGames}
                 />
               </div>
             )}
