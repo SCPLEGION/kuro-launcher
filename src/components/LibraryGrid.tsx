@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Gamepad2, ImagePlus, LayoutGrid, List, Play, Plus, RotateCcw, RotateCw, Rows3, Search, Square, Star, X } from "lucide-react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
@@ -42,8 +42,22 @@ interface LibraryGridProps {
   refreshing?: boolean;
 }
 
+type CardProps = Parameters<typeof LibraryCardInner>[0];
 
-function LibraryCard({
+/** Cards re-render only when what they show changes. Their callbacks are
+ * fresh closures each parent render, but they go through the grid's latest-props
+ * ref, so a skipped re-render never calls a stale handler. */
+const LibraryCard = memo(LibraryCardInner, (a: CardProps, b: CardProps) =>
+  a.game === b.game &&
+  a.isRunning === b.isRunning &&
+  a.collections === b.collections &&
+  a.dragFrom === b.dragFrom &&
+  a.hasCustomCover === b.hasCustomCover &&
+  !a.onChangeCover === !b.onChangeCover &&
+  !a.onResetCover === !b.onResetCover
+);
+
+function LibraryCardInner({
   game,
   isRunning,
   onSelect,
@@ -446,6 +460,20 @@ export function LibraryGrid({
 
   // Backdrop follows the hovered game, as in the fullscreen mode.
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Hovering swaps the page-wide art and re-renders the grid: wait until the
+  // pointer settles, and ignore cards merely sliding under it while scrolling.
+  const hoverTimer = useRef<number | undefined>(undefined);
+  const scrollingUntil = useRef(0);
+  const hoverSoon = (id: string) => {
+    window.clearTimeout(hoverTimer.current);
+    if (performance.now() < scrollingUntil.current) return;
+    hoverTimer.current = window.setTimeout(() => setHoveredId(id), 120);
+  };
+  const onGridScroll = () => {
+    scrollingUntil.current = performance.now() + 200;
+    window.clearTimeout(hoverTimer.current);
+  };
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
   const pickCover = async (gameId: string) => {
     if (!onSetCover) return;
@@ -511,6 +539,9 @@ export function LibraryGrid({
       active ? "bg-white text-zinc-950" : "text-white/60 hover:text-white"
     }`;
 
+  const latest = useRef({ onSelectGame, onClose, onPlayGame, onStopGame, onToggleFavorite, onChangeCollections, onSetCover, pickCover, hoverSoon });
+  latest.current = { onSelectGame, onClose, onPlayGame, onStopGame, onToggleFavorite, onChangeCollections, onSetCover, pickCover, hoverSoon };
+
   return (
     <motion.section
       data-pad-scope
@@ -542,7 +573,7 @@ export function LibraryGrid({
       </div>
 
       <div className="relative flex flex-col flex-1 min-h-0">
-        <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10">
+        <div onScroll={onGridScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10">
           {/* Hovered game, presented like the home hero */}
           {banner && (
             <div className="pt-[6vh] pb-8 min-h-[34vh] flex flex-col justify-end items-start">
@@ -872,19 +903,19 @@ export function LibraryGrid({
                         game={game}
                         isRunning={runningGameIds.has(game.id)}
                         onSelect={() => {
-                          onSelectGame(game);
-                          onClose();
+                          latest.current.onSelectGame(game);
+                          latest.current.onClose();
                         }}
-                        onPlay={() => onPlayGame(game)}
-                        onStop={() => onStopGame(game)}
-                        onToggleFavorite={() => onToggleFavorite(game)}
+                        onPlay={() => latest.current.onPlayGame(game)}
+                        onStop={() => latest.current.onStopGame(game)}
+                        onToggleFavorite={() => latest.current.onToggleFavorite(game)}
                         collections={collections}
-                        onChangeCollections={onChangeCollections}
-                        onHover={() => setHoveredId(game.id)}
+                        onChangeCollections={(next) => latest.current.onChangeCollections(next)}
+                        onHover={() => latest.current.hoverSoon(game.id)}
                         dragFrom={grouped ? sec.id : undefined}
                         hasCustomCover={customCoverIds?.has(game.id) ?? false}
-                        onChangeCover={onSetCover ? () => void pickCover(game.id) : undefined}
-                        onResetCover={onSetCover ? () => void onSetCover(game.id, "") : undefined}
+                        onChangeCover={onSetCover ? () => void latest.current.pickCover(game.id) : undefined}
+                        onResetCover={onSetCover ? () => void latest.current.onSetCover?.(game.id, "") : undefined}
                       />
                     ))}
                   </div>
@@ -917,8 +948,8 @@ export function LibraryGrid({
                       key={game.id}
                       data-pad-card
                       tabIndex={0}
-                      onMouseEnter={() => setHoveredId(game.id)}
-                      onFocus={() => setHoveredId(game.id)}
+                      onMouseEnter={() => hoverSoon(game.id)}
+                      onFocus={() => hoverSoon(game.id)}
                       onClick={() => {
                         onSelectGame(game);
                         onClose();
