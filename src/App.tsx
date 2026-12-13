@@ -34,6 +34,9 @@ import { Download, X } from "lucide-react";
 import { Toast, toastKind, type ToastMessage } from "./components/Toast";
 import { dlog, watchFrames } from "./lib/debug";
 import { refreshPlatformInfo } from "./lib/platformInfo";
+import { DevThemeProvider, useDevThemeController } from "./themes/DevThemeContext";
+import { ThemePicker, useLogoTaps } from "./themes/ThemePicker";
+import type { ThemeLaunch } from "./themes/types";
 
 // Settings (charts, plugins…) and Captures (video editor) are most of the UI
 // code: split out so startup only parses the home screen, then preloaded once idle.
@@ -145,6 +148,7 @@ export default function App() {
   const [launching, setLaunching] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [justLaunched, setJustLaunched] = useState(false);
+  const [themeLaunch, setThemeLaunch] = useState<ThemeLaunch | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [bootMessage, setBootMessage] = useState("");
@@ -566,8 +570,11 @@ export default function App() {
     }
 
     setLaunching(true);
+    const nonce = Date.now();
+    setThemeLaunch({ game, status: "running", nonce });
     try {
       await api.launchGame(game.id, game.source, game.exe_path);
+      setThemeLaunch({ game, status: "ok", nonce });
       setJustLaunched(true);
       showToast(
         pick(
@@ -586,6 +593,7 @@ export default function App() {
         void getCurrentWindow().minimize();
       }
     } catch (err) {
+      setThemeLaunch({ game, status: "error", message: String(err), nonce });
       showToast(
         `${pick("Erreur", "Error", "Error", "Fehler")}: ${String(err)}`
       );
@@ -1180,6 +1188,36 @@ export default function App() {
     setAvailableUpdate(null);
   };
 
+  const devTheme = useDevThemeController(
+    {
+      theme: settings.dev_theme ?? "",
+      unlocked: settings.dev_themes_unlocked ?? false,
+      options: settings.dev_theme_options ?? {},
+    },
+    (next) => {
+      setSettings((prev) => ({
+        ...prev,
+        dev_theme: next.theme,
+        dev_themes_unlocked: next.unlocked,
+        dev_theme_options: next.options,
+      }));
+      void api.updateDevTheme(next.theme, next.unlocked, next.options).then(setSettings).catch(() => {});
+    }
+  );
+  const logoTaps = useLogoTaps(() => {
+    devTheme.unlock();
+    devTheme.setPickerOpen(true);
+  });
+  const ThemeNav = devTheme.theme?.components?.NavBar ?? NavBar;
+  const ThemeHome = devTheme.theme?.components?.Home;
+  const ThemeLibrary = devTheme.theme?.components?.Library;
+  const ThemeLaunchOverlay = devTheme.theme?.components?.LaunchOverlay;
+  const ThemeOverlay = devTheme.theme?.components?.Overlay;
+  const openLibrary = () => {
+    setLibraryFilter("all");
+    setViewMode("library");
+  };
+
   const handleSelectGame = (game: Game) => {
     setSelectedGameId(game.id);
     setHeroSelectionNonce((n) => n + 1);
@@ -1191,10 +1229,11 @@ export default function App() {
 
   return (
     <I18nProvider language={lang}>
+      <DevThemeProvider value={devTheme}>
       <MotionConfig reducedMotion={settings.reduced_motion ? "always" : "user"}>
       <div className={`relative h-screen w-screen overflow-hidden bg-zinc-950 text-white select-none ${settings.reduced_motion ? "perf-eco" : ""}`}>
         {/* Dynamic Hero Background (randomized on selection unless custom, plus slideshow) */}
-        <HeroBackdrop
+        {!ThemeHome && <HeroBackdrop
           game={selectedGame}
           dimmed={viewMode !== "hero"}
           vignette={settings.hero_vignette ?? "normal"}
@@ -1203,16 +1242,18 @@ export default function App() {
           )}
           reducedMotion={settings.reduced_motion ?? false}
           selectionNonce={heroSelectionNonce}
-        />
+        />}
 
         {/* Left Navigation Dock */}
-        <NavBar
+        <ThemeNav
           activeView={viewMode}
           onSelectView={(mode) => {
             if (mode === "library") setLibraryFilter("all");
             if (mode === "settings") setSettingsTab("activity");
             setViewMode(mode);
           }}
+          onLogoTap={logoTaps.tap}
+          logoGlitch={logoTaps.glitch}
         />
 
         {/* Frameless Title Bar + Top-Right Quick Game Dock & Profile */}
@@ -1259,7 +1300,24 @@ export default function App() {
         {/* Right Friends Dock */}
 
         {/* Main Hero Foreground View + Scrollable Game Dossier below */}
-        {viewMode === "hero" && (
+        {viewMode === "hero" && ThemeHome && (
+          <div className="relative z-10 h-full w-full overflow-y-auto no-scrollbar">
+            <ThemeHome
+              games={sortedGames}
+              recentGames={recentGames}
+              selectedGame={selectedGame}
+              runningGameIds={runningGameIds}
+              launching={launching}
+              onSelect={handleSelectGame}
+              onPlay={(g) => void handlePlay(g)}
+              onStop={(g) => void handleStop(g)}
+              onToggleFavorite={(g) => void handleToggleFavorite(g)}
+              onOpenDetails={(g) => setDetailsGameId(g.id)}
+              onOpenLibrary={openLibrary}
+            />
+          </div>
+        )}
+        {viewMode === "hero" && !ThemeHome && (
           <div
             ref={heroScrollRef}
             onScroll={(e) => {
@@ -1324,8 +1382,24 @@ export default function App() {
           custom={nav.instant}
           onExitComplete={() => dlog("nav", "overlay exit complete", { viewMode })}
         >
+          {viewMode === "library" && ThemeLibrary && (
+            <Suspense key="library-theme" fallback={null}>
+              <ThemeLibrary
+                games={sortedGames}
+                uninstalledGames={uninstalledSteamGames}
+                runningGameIds={runningGameIds}
+                onSelect={handleSelectGame}
+                onPlay={(g) => void handlePlay(g)}
+                onStop={(g) => void handleStop(g)}
+                onToggleFavorite={(g) => void handleToggleFavorite(g)}
+                onOpenDetails={(g) => setDetailsGameId(g.id)}
+                onClose={() => setViewMode("hero")}
+              />
+            </Suspense>
+          )}
+
           {/* Full Library Grid Overlay */}
-          {viewMode === "library" && (
+          {viewMode === "library" && !ThemeLibrary && (
             <Suspense key="library" fallback={null}>
             <LibraryGrid
               games={sortedGames}
@@ -1605,10 +1679,26 @@ export default function App() {
           </AnimatePresence>
         </Suspense>
 
+        {ThemeLaunchOverlay && <ThemeLaunchOverlay launch={themeLaunch} />}
+        {ThemeOverlay && (
+          <ThemeOverlay
+            games={sortedGames}
+            activeView={viewMode}
+            navigate={(mode) => {
+              if (mode === "library") setLibraryFilter("all");
+              setViewMode(mode);
+            }}
+            play={(g) => void handlePlay(g)}
+            select={handleSelectGame}
+          />
+        )}
+        <ThemePicker />
+
         {/* Notification */}
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </div>
     </MotionConfig>
+    </DevThemeProvider>
     </I18nProvider>
   );
 }

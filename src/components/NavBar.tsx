@@ -10,9 +10,13 @@ import { BrandLogo } from "./BrandLogo";
 export function NavBar({
   activeView,
   onSelectView,
+  onLogoTap,
+  logoGlitch = false,
 }: {
   activeView: ViewMode;
   onSelectView: (view: ViewMode) => void;
+  onLogoTap?: () => void;
+  logoGlitch?: boolean;
 }) {
   const { pick } = useI18n();
   const items: { id: ViewMode; label: string }[] = [
@@ -27,8 +31,11 @@ export function NavBar({
     <nav className="fixed top-4 left-[4vw] z-40 flex items-center gap-5 pointer-events-none">
       <button
         type="button"
-        onClick={() => onSelectView("hero")}
-        className="pointer-events-auto text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)]"
+        onClick={() => {
+          onLogoTap?.();
+          onSelectView("hero");
+        }}
+        className={`pointer-events-auto text-white drop-shadow-[0_4px_14px_rgba(0,0,0,0.75)] ${logoGlitch ? "logo-glitch" : ""}`}
         title="Kuro"
       >
         <BrandLogo className="w-8 h-8" />

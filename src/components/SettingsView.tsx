@@ -44,6 +44,8 @@ import { OVERLAY_FADE } from "../lib/overlayMotion";
 import { LANGUAGE_OPTIONS, useI18n } from "../lib/i18n";
 import { PLATFORM_LABELS, PLATFORM_ORDER } from "../lib/platforms";
 import { refreshPlatformInfo, usePlatformInfo } from "../lib/platformInfo";
+import { useDevTheme } from "../themes/DevThemeContext";
+import { ThemeList } from "../themes/ThemePicker";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { PluginsPanel } from "./PluginsPanel";
 import { GamepadSettingsCard } from "./GamepadSettingsCard";
@@ -2066,6 +2068,7 @@ export function SettingsView({
                     />
                   </div>
                 </div>
+                <DevThemesSection />
               </div>
             )}
 
@@ -2662,6 +2665,20 @@ function CaptureRepairCard() {
           ? pick("Réparation…", "Repairing…", "Reparando…", "Repariere…", "Naprawianie…")
           : pick("Installer et réparer", "Install & repair", "Instalar y reparar", "Installieren & reparieren", "Zainstaluj i napraw")}
       </button>
+    </div>
+  );
+}
+
+function DevThemesSection() {
+  const { pick } = useI18n();
+  const { unlocked } = useDevTheme();
+  if (!unlocked) return null;
+  return (
+    <div className="rounded-2xl bg-white/[0.03] p-5 flex flex-col gap-3">
+      <div className="text-xs font-medium text-white/35 uppercase tracking-wider">
+        {pick("Thèmes dev", "Dev themes", "Temas dev", "Dev-Themes", "Motywy dev")}
+      </div>
+      <ThemeList />
     </div>
   );
 }
