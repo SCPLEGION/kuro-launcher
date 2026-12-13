@@ -203,6 +203,13 @@ pub fn get_platform_info() -> crate::platform::PlatformInfo {
 }
 
 #[tauri::command]
+pub async fn install_ffmpeg() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(crate::platform::install_ffmpeg)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub fn get_steam_path() -> Option<String> {
     detect_steam_path().map(|p| p.to_string_lossy().to_string())
 }
@@ -2074,6 +2081,13 @@ pub fn get_replay_status(app: AppHandle) -> ReplayStatus {
 #[tauri::command]
 pub fn start_replay_buffer(app: AppHandle) -> Result<ReplayStatus, String> {
     capture::start_replay_buffer(&app)
+}
+
+#[tauri::command]
+pub async fn repair_capture(app: AppHandle) -> Result<ReplayStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || capture::repair_capture(&app))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

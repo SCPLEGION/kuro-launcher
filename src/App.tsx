@@ -33,6 +33,7 @@ import { BrandLogo } from "./components/BrandLogo";
 import { Download, X } from "lucide-react";
 import { Toast, toastKind, type ToastMessage } from "./components/Toast";
 import { dlog, watchFrames } from "./lib/debug";
+import { refreshPlatformInfo } from "./lib/platformInfo";
 
 // Settings (charts, plugins…) and Captures (video editor) are most of the UI
 // code: split out so startup only parses the home screen, then preloaded once idle.
@@ -776,6 +777,21 @@ export default function App() {
     }
   };
 
+  const handleRepairCapture = async () => {
+    const status = await api.repairCapture();
+    setReplayStatus(status);
+    await refreshPlatformInfo();
+    showToast(
+      pick(
+        `Replay réparé (${status.encoder})`,
+        `Replay repaired (${status.encoder})`,
+        `Repetición reparada (${status.encoder})`,
+        `Replay repariert (${status.encoder})`,
+        `Replay naprawiony (${status.encoder})`
+      )
+    );
+  };
+
   const handleToggleReplay = async () => {
     setTogglingReplay(true);
     try {
@@ -1351,6 +1367,7 @@ export default function App() {
                 hasFriendsDock={hasFriendsDock}
                 hasDiscordWebhook={Boolean(settings.discord_webhook_url?.trim())}
                 onToggleReplay={handleToggleReplay}
+                onRepairCapture={handleRepairCapture}
                 onSaveClip={handleSaveClip}
                 onAddBookmark={handleAddBookmark}
                 onTogglePin={handleTogglePinCapture}

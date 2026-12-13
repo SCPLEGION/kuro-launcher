@@ -118,6 +118,8 @@ export interface AchievementOverviewGame {
 
 export const api = {
   getPlatformInfo: () => invoke<PlatformInfo>("get_platform_info"),
+  /** Resolves true when Kuro must restart to pick up the new ffmpeg. */
+  installFfmpeg: () => invoke<boolean>("install_ffmpeg"),
   getSteamPath: () => invoke<string | null>("get_steam_path"),
   getEpicPath: () => invoke<string | null>("get_epic_path"),
   getLauncherDiagnostics: () =>
@@ -210,6 +212,8 @@ export const api = {
   listAudioDevices: () => invoke<string[]>("list_audio_devices"),
   getReplayStatus: () => invoke<ReplayStatus>("get_replay_status"),
   startReplayBuffer: () => invoke<ReplayStatus>("start_replay_buffer"),
+  /** Installs ffmpeg if needed, clears cached probes and restarts the replay buffer. */
+  repairCapture: () => invoke<ReplayStatus>("repair_capture"),
   stopReplayBuffer: () => invoke<ReplayStatus>("stop_replay_buffer"),
   saveReplayClip: () => invoke<CaptureItem>("save_replay_clip"),
   trimClip: (path: string, startSec: number, endSec: number) =>

@@ -224,9 +224,10 @@ fn remove_meta_entry(dir: &Path, filename: &str) {
 
 /// Probing spawns a process, and replay status is polled during games: a hit
 /// is remembered for good, a miss is retried every 30s (ffmpeg may get installed).
+static FFMPEG_PROBE: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
+
 pub fn is_ffmpeg_available() -> bool {
-    static PROBE: Mutex<Option<(bool, Instant)>> = Mutex::new(None);
-    let mut probe = PROBE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut probe = FFMPEG_PROBE.lock().unwrap_or_else(|e| e.into_inner());
     match *probe {
         Some((true, _)) => return true,
         Some((false, at)) if at.elapsed() < Duration::from_secs(30) => return false,
@@ -324,33 +325,57 @@ fn video_input_args(fps: &str, draw_mouse: &str) -> Vec<String> {
     #[cfg(target_os = "linux")]
     {
         let display = std::env::var("DISPLAY").unwrap_or_else(|_| ":0".to_string());
-        return vec![
-            "-f".into(),
-            "x11grab".into(),
-            "-thread_queue_size".into(),
-            "256".into(),
-            "-framerate".into(),
-            fps.into(),
-            "-draw_mouse".into(),
-            draw_mouse.into(),
-            "-i".into(),
-            display,
-        ];
+        let mut args: Vec<String> = vec!["-f".into(), "x11grab".into()];
+        args.extend(input_queue_args("256"));
+        args.extend(["-framerate".into(), fps.into(), "-draw_mouse".into(), draw_mouse.into()]);
+        // Only the primary monitor: the whole X screen spans every monitor
+        // (5120 px wide for two 1440p ones), too wide for GPU encoders and heavy for x264.
+        let source = match primary_monitor() {
+            Some((w, h, x, y)) => {
+                args.extend(["-video_size".into(), format!("{w}x{h}")]);
+                format!("{display}+{x},{y}")
+            }
+            None => display,
+        };
+        args.extend(["-i".into(), source]);
+        return args;
     }
     #[cfg(not(target_os = "linux"))]
     {
-        vec![
-            "-f".into(),
-            "gdigrab".into(),
-            "-thread_queue_size".into(),
-            "256".into(),
+        let mut args: Vec<String> = vec!["-f".into(), "gdigrab".into()];
+        args.extend(input_queue_args("256"));
+        args.extend([
             "-framerate".into(),
             fps.into(),
             "-draw_mouse".into(),
             draw_mouse.into(),
             "-i".into(),
             "desktop".into(),
-        ]
+        ]);
+        args
+    }
+}
+
+static INPUT_QUEUE_SUPPORTED: Mutex<Option<bool>> = Mutex::new(None);
+
+/// `-thread_queue_size` for an input, when this ffmpeg still takes it there
+/// (FFmpeg 9 made it a muxer-only option and rejects it before `-i`).
+fn input_queue_args(size: &str) -> Vec<String> {
+    let mut cached = INPUT_QUEUE_SUPPORTED.lock().unwrap_or_else(|e| e.into_inner());
+    let supported = *cached.get_or_insert_with(|| {
+        Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-thread_queue_size", "8", "-f", "lavfi", "-i", "nullsrc", "-frames:v", "1", "-f", "null", "-"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .no_window()
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    });
+    if supported {
+        vec!["-thread_queue_size".into(), size.into()]
+    } else {
+        Vec::new()
     }
 }
 
@@ -358,27 +383,21 @@ fn video_input_args(fps: &str, draw_mouse: &str) -> Vec<String> {
 fn audio_input_args(device: &str) -> Vec<String> {
     #[cfg(target_os = "linux")]
     {
-        vec![
-            "-thread_queue_size".into(),
-            "512".into(),
-            "-f".into(),
-            "pulse".into(),
-            "-i".into(),
-            device.to_string(),
-        ]
+        let mut args = input_queue_args("512");
+        args.extend(["-f".into(), "pulse".into(), "-i".into(), device.to_string()]);
+        args
     }
     #[cfg(not(target_os = "linux"))]
     {
-        vec![
-            "-f".into(),
-            "dshow".into(),
-            "-thread_queue_size".into(),
-            "512".into(),
+        let mut args: Vec<String> = vec!["-f".into(), "dshow".into()];
+        args.extend(input_queue_args("512"));
+        args.extend([
             "-audio_buffer_size".into(),
             "50".into(),
             "-i".into(),
             format!("audio={device}"),
-        ]
+        ]);
+        args
     }
 }
 
@@ -679,6 +698,17 @@ fn encoder_candidates_for_codec(codec: &str, cq: &str) -> Vec<(&'static str, &'s
             "speed".into(),
         ],
     ));
+    // Linux AMD / Intel (and NVIDIA through nvidia-vaapi-driver): the GPU's VAAPI encoder.
+    #[cfg(target_os = "linux")]
+    {
+        let vaapi = |label: &'static str, enc: &str| (label, "vaapi", vec!["-c:v".into(), enc.into(), "-qp".into(), cq.into(), "-bf".into(), "0".into()]);
+        match codec {
+            "av1" => list.push(vaapi("AV1 VAAPI", "av1_vaapi")),
+            "hevc" => list.push(vaapi("HEVC VAAPI", "hevc_vaapi")),
+            _ => {}
+        }
+        list.push(vaapi("VAAPI", "h264_vaapi"));
+    }
     list.push((
         "x264",
         "x264",
@@ -703,9 +733,55 @@ fn primary_screen_height() -> Option<u32> {
     u32::try_from(h).ok().filter(|h| *h > 0)
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "linux")]
+fn primary_screen_height() -> Option<u32> {
+    primary_monitor().map(|(_, h, _, _)| h)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn primary_screen_height() -> Option<u32> {
     None
+}
+
+/// (width, height, x, y) of the primary monitor, from `xrandr --listmonitors`.
+#[cfg(target_os = "linux")]
+fn primary_monitor() -> Option<(u32, u32, i32, i32)> {
+    let out = Command::new("xrandr").arg("--listmonitors").stderr(Stdio::null()).output().ok()?;
+    parse_primary_monitor(&String::from_utf8_lossy(&out.stdout))
+}
+
+/// " 0: +*DP-3 2560/600x1440/330+0+0  DP-3": the `*` marks the primary one;
+/// falls back to the first monitor.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn parse_primary_monitor(raw: &str) -> Option<(u32, u32, i32, i32)> {
+    let monitors: Vec<(bool, &str)> = raw
+        .lines()
+        .filter_map(|l| {
+            let mut parts = l.split_whitespace();
+            parts.next().filter(|idx| idx.ends_with(':'))?;
+            let name = parts.next()?;
+            Some((name.contains('*'), parts.next()?))
+        })
+        .collect();
+    let geom = monitors.iter().find(|(p, _)| *p).or(monitors.first())?.1;
+    let (size, pos) = geom.split_once('+')?;
+    let (w, h) = size.split_once('x')?;
+    let (x, y) = pos.split_once('+')?;
+    let num = |v: &str| v.split('/').next()?.parse::<u32>().ok();
+    Some((num(w)?, num(h)?, x.parse().ok()?, y.parse().ok()?))
+}
+
+/// First DRM render node, for VAAPI encoding.
+#[cfg(target_os = "linux")]
+fn vaapi_device() -> Option<String> {
+    let mut nodes: Vec<String> = fs::read_dir("/dev/dri")
+        .ok()?
+        .flatten()
+        .map(|e| e.path().to_string_lossy().to_string())
+        .filter(|p| p.contains("renderD"))
+        .collect();
+    nodes.sort();
+    nodes.into_iter().next()
 }
 
 /// Audio part of the filter graph: `(input args, filter chains, output maps)`.
@@ -809,12 +885,23 @@ fn build_video_pipelines(
 
         // 3) gdigrab (Windows) / x11grab (Linux).
         for (enc_label, family, enc_args) in &encoders {
-            let mut args = video_input_args(&fps_str, draw_mouse);
+            let mut args = Vec::new();
+            let mut upload = "";
+            if *family == "vaapi" {
+                #[cfg(target_os = "linux")]
+                let device = vaapi_device();
+                #[cfg(not(target_os = "linux"))]
+                let device: Option<String> = None;
+                let Some(device) = device else { continue };
+                args.extend(["-vaapi_device".into(), device]);
+                upload = ",hwupload";
+            }
+            args.extend(video_input_args(&fps_str, draw_mouse));
             let (inputs, mut fc_parts, maps) = audio_graph(1, sys, mic, mic_ns);
             args.extend(inputs);
-            let pix = if *family == "qsv" { "nv12" } else { "yuv420p" };
+            let pix = if matches!(*family, "qsv" | "vaapi") { "nv12" } else { "yuv420p" };
             let scale = scale_opt.map(|sc| format!("{sc},")).unwrap_or_default();
-            fc_parts.insert(0, format!("[0:v]{scale}format={pix},setpts=PTS-STARTPTS[vout]"));
+            fc_parts.insert(0, format!("[0:v]{scale}format={pix}{upload},setpts=PTS-STARTPTS[vout]"));
             args.extend(["-filter_complex".into(), fc_parts.join(";")]);
             args.extend(["-map".into(), "[vout]".into()]);
             args.extend(maps);
@@ -840,6 +927,22 @@ fn build_video_pipelines(
     append_audio_mode(&mut out, None, None);
 
     out
+}
+
+/// "Install & repair": installs ffmpeg if missing, forgets cached ffmpeg probes
+/// and the last working pipeline, then restarts the replay buffer from scratch.
+pub fn repair_capture(app: &AppHandle) -> Result<ReplayStatus, String> {
+    if crate::platform::install_ffmpeg()? {
+        return Err(crate::tr!(
+            "FFmpeg installé : redémarre Kuro pour l'utiliser",
+            "FFmpeg installed: restart Kuro to use it"
+        ));
+    }
+    *FFMPEG_PROBE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *INPUT_QUEUE_SUPPORTED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *LAST_GOOD_PIPELINE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    stop_replay_buffer(app);
+    start_replay_buffer(app)
 }
 
 pub fn start_replay_buffer(app: &AppHandle) -> Result<ReplayStatus, String> {
@@ -2653,6 +2756,15 @@ pub fn handle_global_shortcut(app: &AppHandle, shortcut: &Shortcut) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn primary_monitor_from_xrandr() {
+        let raw = "Monitors: 2\n 0: +DP-2 2560/600x1440/330+2560+0  DP-2\n 1: +*DP-3 1920/600x1080/330+0+360  DP-3\n";
+        assert_eq!(parse_primary_monitor(raw), Some((1920, 1080, 0, 360)));
+        let none_primary = "Monitors: 1\n 0: +HDMI-1 1920/530x1080/300+0+0  HDMI-1\n";
+        assert_eq!(parse_primary_monitor(none_primary), Some((1920, 1080, 0, 0)));
+        assert_eq!(parse_primary_monitor(""), None);
+    }
 
     #[test]
     fn test_build_multipart_form_format() {

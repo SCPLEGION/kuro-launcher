@@ -3,7 +3,6 @@ import { motion } from "framer-motion";
 import { Users } from "lucide-react";
 import type { SteamProfile, ViewMode } from "../types";
 import { personaStateLabel, resolveImageSrc } from "../lib/tauri";
-import { usePlatformInfo } from "../lib/platformInfo";
 import { useI18n } from "../lib/i18n";
 import { BrandLogo } from "./BrandLogo";
 
@@ -16,13 +15,11 @@ export function NavBar({
   onSelectView: (view: ViewMode) => void;
 }) {
   const { pick } = useI18n();
-  const platform = usePlatformInfo();
   const items: { id: ViewMode; label: string }[] = [
     { id: "hero", label: pick("Accueil", "Home", "Inicio", "Start", "Start") },
     { id: "library", label: pick("Bibliothèque", "Library", "Biblioteca", "Bibliothek", "Biblioteka") },
-    ...(platform && (platform.replay_capture || platform.screenshot)
-      ? [{ id: "captures" as ViewMode, label: pick("Clips", "Clips", "Clips", "Clips", "Klipy") }]
-      : []),
+    // Always shown: saved clips stay viewable even when recording isn't available here
+    { id: "captures", label: pick("Clips", "Clips", "Clips", "Clips", "Klipy") },
     { id: "settings", label: pick("Paramètres", "Settings", "Ajustes", "Einstellungen", "Ustawienia") },
   ];
 

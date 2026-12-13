@@ -43,7 +43,7 @@ import { dlog } from "../lib/debug";
 import { OVERLAY_FADE } from "../lib/overlayMotion";
 import { LANGUAGE_OPTIONS, useI18n } from "../lib/i18n";
 import { PLATFORM_LABELS, PLATFORM_ORDER } from "../lib/platforms";
-import { usePlatformInfo } from "../lib/platformInfo";
+import { refreshPlatformInfo, usePlatformInfo } from "../lib/platformInfo";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { PluginsPanel } from "./PluginsPanel";
 import { GamepadSettingsCard } from "./GamepadSettingsCard";
@@ -469,7 +469,8 @@ export function SettingsView({
     dlog("settings", `tab = ${tab}`, { platformLoaded: !!platform, os: platform?.os });
   }, [tab, platform]);
   const tabs = TABS.filter((t) => {
-    if (t.id === "captures") return !!platform && (platform.replay_capture || platform.screenshot);
+    // Also shown without ffmpeg: the tab holds the "Install & repair" button
+    if (t.id === "captures") return !!platform;
     if (t.id === "boost") return !!platform?.hyperboost;
     return true;
   });
@@ -624,6 +625,8 @@ export function SettingsView({
                     {captureError}
                   </div>
                 )}
+
+                <CaptureRepairCard />
 
                 {/* Global Hotkeys */}
                 <div className="rounded-2xl bg-white/[0.05] p-5 flex flex-col gap-5">
@@ -2601,5 +2604,61 @@ export function SettingsView({
       </div>
       </div>
     </motion.section>
+  );
+}
+
+/** Installs missing capture deps (ffmpeg) and restarts the replay buffer from scratch. */
+function CaptureRepairCard() {
+  const { pick } = useI18n();
+  const [state, setState] = useState<"idle" | "busy" | { ok: string } | { error: string }>("idle");
+  const run = async () => {
+    setState("busy");
+    try {
+      const status = await api.repairCapture();
+      await refreshPlatformInfo();
+      setState({
+        ok: pick(
+          `Replay actif (${status.encoder})`,
+          `Replay running (${status.encoder})`,
+          `Repetición activa (${status.encoder})`,
+          `Replay läuft (${status.encoder})`,
+          `Replay działa (${status.encoder})`
+        ),
+      });
+    } catch (e) {
+      setState({ error: String(e) });
+    }
+  };
+  return (
+    <div className="rounded-2xl bg-white/[0.05] p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-white">
+          {pick("Dépendances de capture", "Capture dependencies", "Dependencias de captura", "Aufnahme-Abhängigkeiten", "Zależności nagrywania")}
+        </p>
+        <p className={`mt-1 text-xs leading-relaxed ${typeof state === "object" && "error" in state ? "text-amber-300" : "text-white/50"}`}>
+          {typeof state === "object"
+            ? "error" in state
+              ? state.error
+              : state.ok
+            : pick(
+                "Installe FFmpeg s'il manque et relance le replay de zéro.",
+                "Installs FFmpeg if it's missing and restarts replay from scratch.",
+                "Instala FFmpeg si falta y reinicia la repetición desde cero.",
+                "Installiert FFmpeg falls nötig und startet Replay neu.",
+                "Instaluje FFmpeg, jeśli go brakuje, i uruchamia replay od nowa."
+              )}
+        </p>
+      </div>
+      <button
+        type="button"
+        disabled={state === "busy"}
+        onClick={() => void run()}
+        className="h-10 px-5 rounded-full bg-white text-zinc-950 text-sm font-semibold hover:bg-zinc-200 transition disabled:opacity-60"
+      >
+        {state === "busy"
+          ? pick("Réparation…", "Repairing…", "Reparando…", "Repariere…", "Naprawianie…")
+          : pick("Installer et réparer", "Install & repair", "Instalar y reparar", "Installieren & reparieren", "Zainstaluj i napraw")}
+      </button>
+    </div>
   );
 }

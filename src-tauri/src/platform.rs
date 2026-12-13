@@ -385,3 +385,65 @@ pub fn platform_info() -> PlatformInfo {
         }
     }
 }
+
+/// Installs ffmpeg with the system package manager (winget on Windows, Homebrew on
+/// macOS, pkexec + the distro's manager on Linux). Ok(true) when Kuro must restart
+/// to see it, since the new PATH entry doesn't reach a running process.
+pub fn install_ffmpeg() -> Result<bool, String> {
+    if has_tool("ffmpeg") {
+        return Ok(false);
+    }
+
+    #[cfg(target_os = "windows")]
+    let (mut cmd, restart) = {
+        let mut c = Command::new("winget");
+        c.args(["install", "-e", "--id", "Gyan.FFmpeg", "--accept-source-agreements", "--accept-package-agreements"]);
+        no_window(&mut c);
+        (c, true)
+    };
+
+    #[cfg(target_os = "macos")]
+    let (mut cmd, restart) = {
+        let mut c = Command::new("brew");
+        c.args(["install", "ffmpeg"]);
+        (c, false)
+    };
+
+    #[cfg(target_os = "linux")]
+    let (mut cmd, restart) = {
+        let args: &[&str] = if has_tool("pacman") {
+            &["pacman", "-S", "--needed", "--noconfirm", "ffmpeg"]
+        } else if has_tool("apt-get") {
+            &["apt-get", "install", "-y", "ffmpeg"]
+        } else if has_tool("dnf") {
+            &["dnf", "install", "-y", "ffmpeg"]
+        } else if has_tool("zypper") {
+            &["zypper", "--non-interactive", "install", "ffmpeg"]
+        } else {
+            return Err(crate::tr!(
+                "Gestionnaire de paquets inconnu : installe ffmpeg manuellement",
+                "Unknown package manager: install ffmpeg manually"
+            ));
+        };
+        if !has_tool("pkexec") {
+            let cmd = args.join(" ");
+            return Err(crate::tr!(
+                "pkexec introuvable : lance « sudo {cmd} »",
+                "pkexec not found: run \"sudo {cmd}\""
+            ));
+        }
+        let mut c = Command::new("pkexec");
+        c.args(args);
+        (c, false)
+    };
+
+    let out = cmd
+        .output()
+        .map_err(|e| crate::tr!("Installation impossible : {e}", "Couldn't start the install: {e}"))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
+        return Err(crate::tr!("Échec de l'installation de ffmpeg : {last}", "ffmpeg install failed: {last}"));
+    }
+    Ok(restart || !has_tool("ffmpeg"))
+}
