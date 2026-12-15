@@ -11,11 +11,12 @@ plugin can:
   Start page, library, launch animation, or add an always-on overlay.
 
 This page is the guide. The full reference is in [api.md](api.md), the
-TypeScript types in [kuro-plugin.d.ts](kuro-plugin.d.ts), and three working
+TypeScript types in [kuro-plugin.d.ts](kuro-plugin.d.ts), and four working
 plugins in [examples/](examples).
 
 | Example | Shows |
 |---|---|
+| [`starter`](examples/starter) | Everything in one commented file: tab, settings, events, stylesheet, an overhaul. Copy it to start. |
 | [`hello-tab`](examples/hello-tab) | A tab, a settings field, storage, an event. Plain JS, no build step. |
 | [`neon-overhaul`](examples/neon-overhaul) | An overhaul: stylesheet, CSS variables, an option, a replacement navigation bar. |
 | [`jsx-template`](examples/jsx-template) | TypeScript + JSX project bundled with esbuild. Start here for anything bigger. |
