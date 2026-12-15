@@ -47,6 +47,8 @@ type CardProps = Parameters<typeof LibraryCardInner>[0];
 /** Cards re-render only when what they show changes. Their callbacks are
  * fresh closures each parent render, but they go through the grid's latest-props
  * ref, so a skipped re-render never calls a stale handler. */
+const PAGE = 60;
+
 const LibraryCard = memo(LibraryCardInner, (a: CardProps, b: CardProps) =>
   a.game === b.game &&
   a.isRunning === b.isRunning &&
@@ -439,6 +441,33 @@ export function LibraryGrid({
     }
     return out;
   }, [grouped, filteredGames, collections, activeCollection, search, pick]);
+
+  // Big libraries: mount cards in pages as the grid scrolls instead of all at once.
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [filter, sort, search, grouped, activeCollection, displayMode]);
+  const shownSections = useMemo(() => {
+    let left = limit;
+    return sections.map((sec) => {
+      const games = sec.games.slice(0, Math.max(0, left));
+      left -= games.length;
+      return { ...sec, games, total: sec.games.length };
+    });
+  }, [sections, limit]);
+  const totalCount = sections.reduce((n, sec) => n + sec.games.length, 0);
+  const hasMore = limit < totalCount;
+  const sentinel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !hasMore) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setLimit((n) => n + PAGE);
+      },
+      { root: el.closest(".overflow-y-auto"), rootMargin: "1200px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, limit]);
 
   const filters = useMemo<{ id: FilterKind; label: string }[]>(() => {
     const present = new Set<GameSource>(games.map((g) => g.source));
@@ -841,7 +870,7 @@ export function LibraryGrid({
             </div>
           ) : displayMode === "grid" ? (
             <div className="flex flex-col gap-7 pb-4">
-              {sections.map((sec) => (
+              {shownSections.map((sec) => (
                 <section
                   key={sec.id}
                   onDragOver={(e) => {
@@ -877,7 +906,7 @@ export function LibraryGrid({
                   {sec.name && (
                     <h3 className="mb-3 text-base font-semibold text-white/85">
                       {sec.name}
-                      <span className="ml-2 text-sm font-medium text-white/35 tabular-nums">{sec.games.length}</span>
+                      <span className="ml-2 text-sm font-medium text-white/35 tabular-nums">{sec.total}</span>
                       {sec.id === "__rest" && collections.length > 0 && (
                         <span className="ml-3 text-xs font-normal text-white/35">
                           {pick(
@@ -891,7 +920,7 @@ export function LibraryGrid({
                       )}
                     </h3>
                   )}
-                  {sec.games.length === 0 && (
+                  {sec.total === 0 && (
                     <div className="h-28 rounded-2xl border-2 border-dashed border-white/10 flex items-center justify-center text-xs text-white/35">
                       {pick("Déposez des jeux ici", "Drop games here", "Suelta juegos aquí", "Spiele hier ablegen", "Upuść gry tutaj")}
                     </div>
@@ -931,12 +960,12 @@ export function LibraryGrid({
                 <span className="text-right">{pick("Taille", "Size", "Tamaño", "Größe", "Rozmiar")}</span>
                 <span />
               </div>
-              {sections.flatMap((sec) => [
+              {shownSections.flatMap((sec) => [
                 ...(sec.name
                   ? [
                       <h3 key={`h-${sec.id}`} className="mt-5 mb-2 px-3 text-base font-semibold text-white/85">
                         {sec.name}
-                        <span className="ml-2 text-sm font-medium text-white/35 tabular-nums">{sec.games.length}</span>
+                        <span className="ml-2 text-sm font-medium text-white/35 tabular-nums">{sec.total}</span>
                       </h3>,
                     ]
                   : []),
@@ -1058,6 +1087,7 @@ export function LibraryGrid({
               ])}
             </div>
           )}
+          {hasMore && <div ref={sentinel} aria-hidden="true" className="h-px" />}
           </div>
         </div>
       </div>
