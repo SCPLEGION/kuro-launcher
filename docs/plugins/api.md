@@ -25,6 +25,8 @@ export function activate(kuro: KuroPluginContext): void | Dispose | Promise<void
 | `registerTab(tab)` | `Dispose` | Adds a page to the navigation. [↓](#registertab) |
 | `registerSettings(Component)` | `Dispose` | Adds a settings card under the plugin in Settings → Plugins. Gets no props. |
 | `registerOverhaul(overhaul)` | `Dispose` | Adds a selectable look. [↓](#registeroverhaul) |
+| `registerTopBarItem(item)` | `Dispose` | Adds a widget to the top bar on every page. [↓](#registertopbaritem) |
+| `native` | object | Calls into the plugin's Rust crate. [↓](#native) |
 | `on(event, handler)` | `Dispose` | Subscribes to a launcher event. [↓](#events) |
 | `launcher` | object | Reads and drives the launcher. [↓](#launcher) |
 | `storage` | object | Per-plugin persistent key/value store. [↓](#storage) |
@@ -54,6 +56,29 @@ registerTab({
 - If the open tab goes away (dispose, plugin turned off) the user lands on Start.
 - The page is a full-screen section under the top bar with horizontal padding
   and its own scroll; render a title and content, no outer frame needed.
+
+## registerTopBarItem
+
+```ts
+registerTopBarItem({
+  id: string;                 // a-z 0-9 - _, unique in the plugin
+  component: ComponentType;   // no props
+  order?: number;             // plugin items sort by it, default 100
+}): Dispose
+```
+
+Rendered in the floating top-right bar, left of search and the profile avatar,
+on every page. Match its look: 44 px tall, black, fully rounded.
+
+## native
+
+Present on every plugin; works when the manifest has a `"native"` crate
+(README, section 8).
+
+| Member | Description |
+|---|---|
+| `call(method, params?)` | Sends `{ id, method, params }` to the process (started on first call) and resolves with its `result`; rejects with its `error`, if it isn't built, or after 30 s. |
+| `on(event, handler)` | Handles `{ "event": name, "data": … }` lines the process writes. |
 
 ## registerOverhaul
 

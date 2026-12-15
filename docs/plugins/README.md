@@ -263,7 +263,75 @@ don't bring their own React. Types come from [`kuro-plugin.d.ts`](kuro-plugin.d.
 Develop inside the plugins folder (or symlink your project folder there), run
 `npm run watch`, and press **Reload** in Settings → Plugins after each build.
 
-## 8. Debugging
+## 8. Native (Rust) code
+
+A plugin can ship a Rust crate for anything the webview can't do: system APIs,
+D-Bus, files, other processes. The crate is a normal Cargo project with any
+dependencies you like; Kuro builds it on each user's machine and runs the binary
+next to the launcher.
+
+```
+plugins/spotify-bar/
+  plugin.json        "native": { "crate": "native" }
+  index.js
+  native/
+    Cargo.toml       [package] name = "spotify-bar-native", [dependencies] mpris = "2.1"…
+    src/main.rs
+```
+
+| Manifest field | Notes |
+|---|---|
+| `native.crate` | Crate folder inside the plugin (holds `Cargo.toml`). Default `"native"`. |
+| `native.bin` | Binary name. Default: the package `name` from `Cargo.toml`. |
+
+**Building.** Settings → Plugins → your plugin → **Build** runs
+`cargo build --release` with the target dir inside the crate
+(`native/target/release/<bin>`). Rust must be installed ([rustup.rs](https://rustup.rs)).
+The output shows under the button. Add `native/target/` to your `.gitignore`;
+ship the source, not the binary.
+
+**Protocol.** Kuro starts the binary on the first `kuro.native.call()` (working
+directory: the plugin folder; env `KURO_PLUGIN_ID`, `KURO_PLUGIN_DIR`,
+`KURO_PLUGIN_API`) and talks one JSON object per line:
+
+```
+Kuro → plugin   {"id": 1, "method": "now_playing", "params": null}
+plugin → Kuro   {"id": 1, "result": {...}}      or  {"id": 1, "error": "message"}
+plugin → Kuro   {"event": "state", "data": {...}}   any time, for kuro.native.on("state", …)
+```
+
+- Read requests from stdin, write replies and events to stdout, flush after each line.
+- Log to **stderr**: it goes to Kuro's log, prefixed with your plugin id.
+- **Exit when stdin closes**: that's how Kuro stops you when the plugin is
+  turned off or reloaded. You're killed when Kuro quits.
+- A crash fails the pending calls; the next call starts the process again.
+
+```rust
+use serde_json::{json, Value};
+use std::io::{BufRead, Write};
+
+fn main() {
+    for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+        let Ok(req) = serde_json::from_str::<Value>(&line) else { continue };
+        let result = match req["method"].as_str() {
+            Some("ping") => json!({ "id": req["id"], "result": "pong" }),
+            _ => json!({ "id": req["id"], "error": "unknown method" }),
+        };
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "{result}").unwrap();
+        out.flush().unwrap();
+    }
+}
+```
+
+```js
+const pong = await kuro.native.call("ping");
+```
+
+The binary runs with your user's rights, outside any sandbox, like the rest of
+the plugin.
+
+## 9. Debugging
 
 - Load errors (bad manifest, missing `activate`, an exception during
   `activate`) appear in red under the plugin in Settings → Plugins.
@@ -273,7 +341,7 @@ Develop inside the plugins folder (or symlink your project folder there), run
   `kuro-plugin://<id>/main.js`.
 - **Reload** re-reads every enabled plugin from disk, no restart needed.
 
-## 9. Security
+## 10. Security
 
 A plugin is not sandboxed: it runs in Kuro's window with the same rights as
 Kuro, including its backend commands. That is why plugins are off by default
@@ -281,7 +349,7 @@ and Settings shows a warning. As an author: don't obfuscate your code, list
 what network services you talk to in your README, and keep secrets out of
 `kuro.storage` (it's plain `localStorage`).
 
-## 10. Compatibility
+## 11. Compatibility
 
 The API version is `1`. Additions (new events, new context fields) keep the
 version; a breaking change bumps it, and plugins with an older `api` keep

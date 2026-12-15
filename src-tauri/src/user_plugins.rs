@@ -22,8 +22,8 @@ const MANIFEST: &str = "plugin.json";
 const MAX_FILE_BYTES: u64 = 4 * 1024 * 1024;
 
 #[derive(Debug, Clone, Deserialize)]
-struct Manifest {
-    id: String,
+pub(crate) struct Manifest {
+    pub(crate) id: String,
     name: String,
     #[serde(default)]
     version: String,
@@ -42,6 +42,9 @@ struct Manifest {
     api: u32,
     #[serde(default)]
     homepage: Option<String>,
+    /// Optional Rust crate with the plugin's native side (see native_plugins.rs).
+    #[serde(default)]
+    pub(crate) native: Option<crate::native_plugins::NativeManifest>,
 }
 
 fn default_kind() -> String {
@@ -68,6 +71,8 @@ pub struct UserPluginInfo {
     pub enabled: bool,
     /// Set when the folder can't be loaded (bad manifest, missing entry, newer API...).
     pub error: Option<String>,
+    /// Present when the plugin has a Rust crate.
+    pub native: Option<crate::native_plugins::NativeStatus>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -95,7 +100,7 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 /// A path from the manifest, kept inside the plugin folder.
-fn inner_path(dir: &Path, rel: &str) -> Option<PathBuf> {
+pub(crate) fn inner_path(dir: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
     if rel.components().all(|c| matches!(c, Component::Normal(_) | Component::CurDir)) {
         Some(dir.join(rel))
@@ -105,7 +110,7 @@ fn inner_path(dir: &Path, rel: &str) -> Option<PathBuf> {
 }
 
 /// Resolves symlinks and refuses files that end up outside the plugin folder.
-fn contained_file(dir: &Path, rel: &str) -> Result<PathBuf, String> {
+pub(crate) fn contained_file(dir: &Path, rel: &str) -> Result<PathBuf, String> {
     let path = inner_path(dir, rel).ok_or_else(|| format!("\"{rel}\" must be a path inside the plugin folder"))?;
     let root = fs::canonicalize(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let real = fs::canonicalize(&path).map_err(|e| format!("{rel}: {e}"))?;
@@ -146,6 +151,11 @@ fn check(dir: &Path, folder: &str, m: &Manifest) -> Option<String> {
             return Some(format!("style file \"{style}\" not found"));
         }
     }
+    if let Some(n) = &m.native {
+        if let Err(e) = crate::native_plugins::crate_dir(dir, n) {
+            return Some(e);
+        }
+    }
     None
 }
 
@@ -171,6 +181,7 @@ fn list(app: &AppHandle, enabled: &[String]) -> Vec<UserPluginInfo> {
             match read_manifest(&dir) {
                 Ok(m) => UserPluginInfo {
                     error: check(&dir, &folder, &m),
+                    native: m.native.as_ref().map(|n| crate::native_plugins::status(&folder, &dir, n)),
                     id: folder,
                     name: m.name,
                     version: m.version,
@@ -194,6 +205,7 @@ fn list(app: &AppHandle, enabled: &[String]) -> Vec<UserPluginInfo> {
                     dir: dir.to_string_lossy().to_string(),
                     enabled: is_on,
                     error: Some(err),
+                    native: None,
                 },
             }
         })
@@ -216,9 +228,27 @@ pub fn set_user_plugin_enabled(app: AppHandle, id: String, enabled: bool) -> Res
     settings.enabled_user_plugins.retain(|p| p != &id);
     if enabled {
         settings.enabled_user_plugins.push(id);
+    } else {
+        crate::native_plugins::stop(&id);
     }
     save_settings_to_disk(&app, &settings)?;
     Ok(list(&app, &settings.enabled_user_plugins))
+}
+
+/// Folder and manifest of a plugin that is turned on and valid.
+pub(crate) fn enabled_plugin(app: &AppHandle, id: &str) -> Result<(PathBuf, Manifest), String> {
+    if !valid_id(id) {
+        return Err(format!("Invalid plugin id: {id}"));
+    }
+    if !load_settings(app).enabled_user_plugins.iter().any(|p| p == id) {
+        return Err(format!("Plugin {id} is turned off"));
+    }
+    let dir = plugins_dir(app)?.join(id);
+    let m = read_manifest(&dir)?;
+    if let Some(err) = check(&dir, id, &m) {
+        return Err(err);
+    }
+    Ok((dir, m))
 }
 
 /// Code and stylesheet of an enabled, valid plugin.
@@ -227,14 +257,7 @@ pub fn read_user_plugin(app: AppHandle, id: String) -> Result<UserPluginSource, 
     if !valid_id(&id) {
         return Err(format!("Invalid plugin id: {id}"));
     }
-    if !load_settings(&app).enabled_user_plugins.contains(&id) {
-        return Err(format!("Plugin {id} is turned off"));
-    }
-    let dir = plugins_dir(&app)?.join(&id);
-    let m = read_manifest(&dir)?;
-    if let Some(err) = check(&dir, &id, &m) {
-        return Err(err);
-    }
+    let (dir, m) = enabled_plugin(&app, &id)?;
     let code = read_small(&contained_file(&dir, &m.main)?)?;
     let style = match &m.style {
         Some(s) => Some(read_small(&contained_file(&dir, s)?)?),

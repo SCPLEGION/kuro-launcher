@@ -151,6 +151,10 @@ export const api = {
     invoke<UserPluginInfo[]>("set_user_plugin_enabled", { id, enabled }),
   readUserPlugin: (id: string) => invoke<UserPluginSource>("read_user_plugin", { id }),
   openUserPluginsFolder: () => invoke<void>("open_user_plugins_folder"),
+  nativePluginCall: <T = unknown>(id: string, method: string, params?: unknown) =>
+    invoke<T>("native_plugin_call", { id, method, params: params ?? null }),
+  nativePluginStop: (id: string) => invoke<void>("native_plugin_stop", { id }),
+  buildNativePlugin: (id: string) => invoke<string>("build_native_plugin", { id }),
   listWineRunners: () => invoke<WineRunner[]>("list_wine_runners"),
   /** `gameId` null sets the default runner. */
   setWineRunner: (gameId: string | null, runner: string) =>

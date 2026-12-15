@@ -2,6 +2,7 @@ import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { useSyncExternalStore, type ComponentType } from "react";
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { api } from "../lib/tauri";
 import type { Game, ViewMode } from "../types";
 import type { ThemeEntry } from "../themes/registry";
@@ -17,6 +18,7 @@ import {
   type OverhaulDefinition,
   type PluginEvents,
   type TabDefinition,
+  type TopBarItemDefinition,
 } from "./types";
 
 /**
@@ -34,6 +36,13 @@ export interface PluginTab {
   component: TabDefinition["component"];
 }
 
+export interface PluginTopBarItem {
+  key: string;
+  pluginId: string;
+  order: number;
+  component: TopBarItemDefinition["component"];
+}
+
 export interface PluginSettings {
   pluginId: string;
   component: ComponentType;
@@ -47,13 +56,14 @@ export interface PluginOverhaul extends ThemeEntry {
 interface Snapshot {
   tabs: PluginTab[];
   settings: PluginSettings[];
+  topBar: PluginTopBarItem[];
   overhauls: PluginOverhaul[];
   /** Plugin id → load error. */
   errors: Record<string, string>;
   loaded: string[];
 }
 
-let snap: Snapshot = { tabs: [], settings: [], overhauls: [], errors: {}, loaded: [] };
+let snap: Snapshot = { tabs: [], settings: [], topBar: [], overhauls: [], errors: {}, loaded: [] };
 const listeners = new Set<() => void>();
 
 function update(patch: (s: Snapshot) => Partial<Snapshot>) {
@@ -172,6 +182,18 @@ interface Loaded {
   disposers: Dispose[];
 }
 
+// Events from plugins' native processes: plugin id → event → handlers.
+const nativeHandlers = new Map<string, Map<string, Set<(data: unknown) => void>>>();
+void listen<{ plugin: string; event: string; data: unknown }>("native-plugin-event", ({ payload }) => {
+  nativeHandlers.get(payload.plugin)?.get(payload.event)?.forEach((h) => {
+    try {
+      h(payload.data);
+    } catch (err) {
+      console.error(`[plugin:${payload.plugin}] native "${payload.event}" handler failed`, err);
+    }
+  });
+}).catch(() => {});
+
 const loaded = new Map<string, Loaded>();
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -261,6 +283,26 @@ function makeContext(info: { id: string; name: string; version: string; dir: str
       const item: PluginSettings = { pluginId: id, component: guard(id, component, null) };
       update((s) => ({ settings: [...s.settings, item] }));
       return track(() => update((s) => ({ settings: s.settings.filter((x) => x !== item) })));
+    },
+
+    registerTopBarItem(t: TopBarItemDefinition) {
+      checkId("Top bar item", t.id);
+      const key = `${id}/${t.id}`;
+      const item: PluginTopBarItem = { key, pluginId: id, order: t.order ?? 100, component: guard(id, t.component, null) };
+      update((s) => ({ topBar: [...s.topBar.filter((x) => x.key !== key), item].sort((a, b) => a.order - b.order) }));
+      return track(() => update((s) => ({ topBar: s.topBar.filter((x) => x !== item) })));
+    },
+
+    native: {
+      call: <T,>(method: string, params?: unknown) => api.nativePluginCall<T>(id, method, params),
+      on(event, handler) {
+        const byEvent = nativeHandlers.get(id) ?? new Map<string, Set<(data: unknown) => void>>();
+        nativeHandlers.set(id, byEvent);
+        const set = byEvent.get(event) ?? new Set();
+        byEvent.set(event, set);
+        set.add(handler);
+        return track(() => set.delete(handler));
+      },
     },
 
     registerOverhaul(o: OverhaulDefinition) {
@@ -357,6 +399,9 @@ function unload(id: string) {
     }
   }
   if (entry) entry.disposers = [];
+  // Ends the plugin's native process too (it restarts on the next call).
+  nativeHandlers.delete(id);
+  if (entry) void api.nativePluginStop(id).catch(() => {});
   update((s) => {
     const errors = { ...s.errors };
     delete errors[id];

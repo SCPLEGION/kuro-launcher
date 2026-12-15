@@ -393,6 +393,15 @@ export interface UserPluginInfo {
   dir: string;
   enabled: boolean;
   error: string | null;
+  /** Present when the plugin ships a Rust crate. */
+  native: NativePluginStatus | null;
+}
+
+export interface NativePluginStatus {
+  crate_dir: string;
+  binary: string;
+  built: boolean;
+  running: boolean;
 }
 
 export interface UserPluginSource {

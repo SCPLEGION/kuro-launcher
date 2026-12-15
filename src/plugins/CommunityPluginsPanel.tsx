@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FolderOpen, Puzzle, RefreshCw, TriangleAlert } from "lucide-react";
+import { FolderOpen, Hammer, Puzzle, RefreshCw, TriangleAlert } from "lucide-react";
 import type { UserPluginInfo } from "../types";
 import { api } from "../lib/tauri";
 import { useI18n } from "../lib/i18n";
@@ -13,6 +13,8 @@ export function CommunityPluginsPanel() {
   const [plugins, setPlugins] = useState<UserPluginInfo[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Plugin id → cargo output of the last build.
+  const [buildLog, setBuildLog] = useState<Record<string, { ok: boolean; text: string }>>({});
 
   const refresh = async (reload: boolean) => {
     setBusy("*");
@@ -40,6 +42,19 @@ export function CommunityPluginsPanel() {
     } catch (err) {
       setError(String(err));
     } finally {
+      setBusy(null);
+    }
+  };
+
+  const build = async (p: UserPluginInfo) => {
+    setBusy(`build:${p.id}`);
+    try {
+      const text = await api.buildNativePlugin(p.id);
+      setBuildLog((l) => ({ ...l, [p.id]: { ok: true, text } }));
+    } catch (err) {
+      setBuildLog((l) => ({ ...l, [p.id]: { ok: false, text: String(err) } }));
+    } finally {
+      setPlugins(await api.listUserPlugins().catch(() => plugins));
       setBusy(null);
     }
   };
@@ -131,6 +146,40 @@ export function CommunityPluginsPanel() {
                 </div>
               )}
             </div>
+            {p.native && (
+              <div className="rounded-xl bg-white/[0.04] p-4 flex flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="text-xs text-white/60">
+                    {pick("Code Rust", "Rust code", "Código Rust", "Rust-Code", "Kod Rust")}
+                    {" · "}
+                    <span className={p.native.built ? "text-emerald-300" : "text-amber-300"}>
+                      {p.native.built
+                        ? pick("compilé", "built", "compilado", "gebaut", "skompilowany")
+                        : pick("pas encore compilé", "not built yet", "sin compilar", "noch nicht gebaut", "jeszcze nie skompilowany")}
+                    </span>
+                    {p.native.running && <span className="text-white/40"> · {pick("en cours", "running", "en ejecución", "läuft", "działa")}</span>}
+                  </div>
+                  {p.enabled && (
+                    <button type="button" className={button} disabled={busy !== null} onClick={() => void build(p)}>
+                      <Hammer className={`w-3.5 h-3.5 ${busy === `build:${p.id}` ? "animate-pulse" : ""}`} />
+                      {busy === `build:${p.id}`
+                        ? pick("Compilation…", "Building…", "Compilando…", "Wird gebaut…", "Kompilowanie…")
+                        : pick("Compiler", "Build", "Compilar", "Bauen", "Skompiluj")}
+                    </button>
+                  )}
+                </div>
+                <div className="text-[11px] text-white/35 break-all">{p.native.crate_dir}</div>
+                {buildLog[p.id] && (
+                  <pre
+                    className={`max-h-56 overflow-auto rounded-lg bg-black/40 p-3 text-[11px] leading-relaxed whitespace-pre-wrap ${
+                      buildLog[p.id].ok ? "text-white/55" : "text-amber-200"
+                    }`}
+                  >
+                    {buildLog[p.id].text || "OK"}
+                  </pre>
+                )}
+              </div>
+            )}
             {settings.map(({ component: Settings }, i) => (
               <div key={i} className="rounded-xl bg-white/[0.04] p-4">
                 <Settings />

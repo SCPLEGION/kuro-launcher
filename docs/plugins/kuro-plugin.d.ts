@@ -138,6 +138,23 @@ declare module "kuro-plugin" {
     };
   }
 
+  export interface TopBarItemDefinition {
+    /** Unique inside the plugin: a-z, 0-9, - and _. */
+    id: string;
+    /** Rendered in the top bar, left of search and the profile avatar, on every page. */
+    component: ComponentType;
+    /** Sorts plugin items among themselves (lower = further left). Default 100. */
+    order?: number;
+  }
+
+  /** The plugin's Rust crate, run as a child process. */
+  export interface PluginNative {
+    /** Sends `{ id, method, params }`; resolves with the process's `result`, rejects with its `error`. */
+    call<T = unknown>(method: string, params?: unknown): Promise<T>;
+    /** Lines the process writes as `{ "event": name, "data": … }`. */
+    on(event: string, handler: (data: unknown) => void): Dispose;
+  }
+
   export interface OverhaulDefinition {
     id: string;
     name: string;
@@ -162,6 +179,9 @@ declare module "kuro-plugin" {
     registerTab(tab: TabDefinition): Dispose;
     registerSettings(component: ComponentType): Dispose;
     registerOverhaul(overhaul: OverhaulDefinition): Dispose;
+    registerTopBarItem(item: TopBarItemDefinition): Dispose;
+    /** Talks to the plugin's Rust crate (manifest `"native"`). */
+    native: PluginNative;
     on<K extends keyof PluginEvents>(event: K, handler: (payload: PluginEvents[K]) => void): Dispose;
     launcher: {
       getState(): LauncherState;

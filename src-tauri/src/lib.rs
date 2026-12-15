@@ -27,6 +27,7 @@ mod storage;
 mod thumbs;
 mod tray;
 mod user_plugins;
+mod native_plugins;
 mod wine_runners;
 mod valorant;
 mod vdf;
@@ -128,6 +129,9 @@ pub fn run() {
             user_plugins::set_user_plugin_enabled,
             user_plugins::read_user_plugin,
             user_plugins::open_user_plugins_folder,
+            native_plugins::native_plugin_call,
+            native_plugins::native_plugin_stop,
+            native_plugins::build_native_plugin,
             commands::list_wine_runners,
             commands::set_wine_runner,
             get_gamepad_status,
@@ -211,6 +215,7 @@ pub fn run() {
         if let tauri::RunEvent::Exit = event {
             capture::stop_replay_buffer_process();
             discord_rpc::disconnect_discord_rpc();
+            native_plugins::kill_all();
             let _ = optimizer::restore_after_game();
         }
     });
