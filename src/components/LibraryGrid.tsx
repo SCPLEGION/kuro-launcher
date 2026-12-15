@@ -463,6 +463,23 @@ export function LibraryGrid({
     const id = ric(() => setLimit((n) => n + CHUNK));
     return () => cancel(id);
   }, [hasMore, limit]);
+  // Then decode every cover once in idle time: the first pass over the grid
+  // otherwise stutters on JPEG decodes that a fast scroll hits many per frame.
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (hasMore) return;
+    let stopped = false;
+    const imgs = Array.from(scroller.current?.querySelectorAll<HTMLImageElement>("[data-pad-card] img") ?? []);
+    const next = () => {
+      const img = imgs.shift();
+      if (stopped || !img) return;
+      img.decode().catch(() => {}).finally(() => window.setTimeout(next, 0));
+    };
+    next();
+    return () => {
+      stopped = true;
+    };
+  }, [hasMore, shownSections]);
 
   const filters = useMemo<{ id: FilterKind; label: string }[]>(() => {
     const present = new Set<GameSource>(games.map((g) => g.source));
@@ -493,11 +510,21 @@ export function LibraryGrid({
     if (performance.now() < scrollingUntil.current) return;
     hoverTimer.current = window.setTimeout(() => setHoveredId(id), 120);
   };
-  const onGridScroll = () => {
+  // While scrolling, cards sliding under the pointer would each run their hover
+  // scale + shadow; turning pointer events off skips those repaints.
+  const scrollEnd = useRef<number | undefined>(undefined);
+  const onGridScroll = (e: React.UIEvent<HTMLDivElement>) => {
     scrollingUntil.current = performance.now() + 200;
     window.clearTimeout(hoverTimer.current);
+    const el = e.currentTarget;
+    el.dataset.scrolling = "";
+    window.clearTimeout(scrollEnd.current);
+    scrollEnd.current = window.setTimeout(() => delete el.dataset.scrolling, 150);
   };
-  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(hoverTimer.current);
+    window.clearTimeout(scrollEnd.current);
+  }, []);
 
   const pickCover = async (gameId: string) => {
     if (!onSetCover) return;
@@ -598,7 +625,7 @@ export function LibraryGrid({
       </div>
 
       <div className="relative flex flex-col flex-1 min-h-0">
-        <div onScroll={onGridScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10 transform-gpu will-change-transform">
+        <div ref={scroller} onScroll={onGridScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10 transform-gpu will-change-transform [&[data-scrolling]_*]:pointer-events-none">
           {/* Hovered game, presented like the home hero */}
           {banner && (
             <div className="pt-[6vh] pb-8 min-h-[34vh] flex flex-col justify-end items-start">
