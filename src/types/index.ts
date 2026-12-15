@@ -121,6 +121,7 @@ export interface CaptureSettings {
   max_storage_gb: number;
   overlay_enabled: boolean;
   overlay_position: OverlayPosition;
+  clips_enabled: boolean;
 }
 
 export interface LauncherPreferences {

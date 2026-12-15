@@ -2238,13 +2238,16 @@ pub fn update_capture_settings(
             || prev.capture.mic_noise_suppression != capture_settings.mic_noise_suppression);
 
     capture::sync_global_shortcuts(&app, &capture_settings)?;
+    let clips_toggled = prev.capture.clips_enabled != capture_settings.clips_enabled;
 
     let mut next = prev;
     next.capture = capture_settings;
     save_settings_to_disk(&app, &next)?;
     capture::enforce_storage_limit(&app);
 
-    if need_restart {
+    if clips_toggled {
+        capture::apply_clips_enabled(&app, &next.capture);
+    } else if need_restart {
         capture::stop_replay_buffer_process();
         let _ = capture::start_replay_buffer(&app);
     }

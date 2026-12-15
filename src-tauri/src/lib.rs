@@ -25,6 +25,7 @@ mod steam_accounts;
 mod protect;
 mod storage;
 mod thumbs;
+mod tray;
 mod valorant;
 mod vdf;
 mod watcher;
@@ -69,8 +70,11 @@ pub fn run() {
             let _ = capture::sync_global_shortcuts(&handle, &settings.capture);
             gamepad::apply_settings(settings.gamepad_enabled, settings.gamepad_home_shortcut);
             gamepad::start_gamepad_thread(handle.clone());
-            // Replay is always on: clips must never miss a moment.
-            {
+            if let Err(e) = tray::init(&handle) {
+                eprintln!("tray icon unavailable: {e}");
+            }
+            // Replay stays on while clipping is enabled: clips must never miss a moment.
+            if settings.capture.clips_enabled {
                 let bg = handle.clone();
                 std::thread::spawn(move || {
                     let _ = capture::start_replay_buffer(&bg);

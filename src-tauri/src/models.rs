@@ -174,6 +174,10 @@ pub struct CaptureSettings {
     pub overlay_enabled: bool,
     #[serde(default = "default_overlay_position")]
     pub overlay_position: String,
+    /// Master switch for everything clip-related: replay buffer, clip and
+    /// bookmark hotkeys, auto-clips. Screenshots keep working.
+    #[serde(default = "default_true")]
+    pub clips_enabled: bool,
 }
 
 impl Default for CaptureSettings {
@@ -204,6 +208,7 @@ impl Default for CaptureSettings {
             max_storage_gb: 0,
             overlay_enabled: true,
             overlay_position: default_overlay_position(),
+            clips_enabled: true,
         }
     }
 }

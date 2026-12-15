@@ -946,6 +946,9 @@ pub fn repair_capture(app: &AppHandle) -> Result<ReplayStatus, String> {
 }
 
 pub fn start_replay_buffer(app: &AppHandle) -> Result<ReplayStatus, String> {
+    if !load_settings(app).capture.clips_enabled {
+        return Err(clips_off_error());
+    }
     if !is_ffmpeg_available() {
         let mut g = state_mutex().lock().unwrap_or_else(|e| e.into_inner());
         g.last_error = Some(crate::tr!("FFmpeg introuvable dans le PATH système", "FFmpeg was not found in the system PATH"));
@@ -1207,6 +1210,9 @@ pub fn save_replay_clip_with_meta(
     trigger_label: Option<String>,
     until: Option<SystemTime>,
 ) -> Result<CaptureItem, String> {
+    if !load_settings(app).capture.clips_enabled {
+        return Err(clips_off_error());
+    }
     let status = get_replay_status(app);
     if !status.active {
         return Err(crate::tr!("Activez d'abord le Replay pour sauvegarder un clip", "Turn on Replay first to save a clip"));
@@ -1423,6 +1429,36 @@ pub fn save_replay_clip_with_meta(
             Err(crate::tr!("Échec de l'exportation du clip", "Clip export failed"))
         }
     }
+}
+
+fn clips_off_error() -> String {
+    crate::tr!("Les clips sont désactivés", "Clipping is turned off")
+}
+
+/// Turns every clip feature on or off at once (settings view and tray).
+pub fn set_clips_enabled(app: &AppHandle, enabled: bool) -> Result<crate::models::AppSettings, String> {
+    let mut settings = load_settings(app);
+    settings.capture.clips_enabled = enabled;
+    crate::storage::save_settings_to_disk(app, &settings)?;
+    apply_clips_enabled(app, &settings.capture);
+    let _ = app.emit("capture-settings-changed", settings.clone());
+    Ok(settings)
+}
+
+/// Starts or stops the replay buffer and hotkeys to match `clips_enabled`.
+pub fn apply_clips_enabled(app: &AppHandle, settings: &CaptureSettings) {
+    let _ = sync_global_shortcuts(app, settings);
+    if settings.clips_enabled {
+        let bg = app.clone();
+        std::thread::spawn(move || {
+            let _ = start_replay_buffer(&bg);
+            let _ = bg.emit("replay-status-changed", get_replay_status(&bg));
+        });
+    } else {
+        let status = stop_replay_buffer(app);
+        let _ = app.emit("replay-status-changed", status);
+    }
+    crate::tray::refresh(app);
 }
 
 pub fn save_replay_clip(app: &AppHandle) -> Result<CaptureItem, String> {
@@ -2611,9 +2647,10 @@ pub fn sync_global_shortcuts(app: &AppHandle, settings: &CaptureSettings) -> Res
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
 
-    let clip_str = settings.clip_hotkey.trim();
+    // With clipping off only the screenshot hotkey stays registered.
+    let clip_str = if settings.clips_enabled { settings.clip_hotkey.trim() } else { "" };
     let screen_str = settings.screenshot_hotkey.trim();
-    let bm_str = settings.bookmark_hotkey.trim();
+    let bm_str = if settings.clips_enabled { settings.bookmark_hotkey.trim() } else { "" };
 
     if !clip_str.is_empty() && clip_str.eq_ignore_ascii_case(screen_str) {
         return Err(crate::tr!("Les raccourcis Clip et Screenshot doivent être différents", "The Clip and Screenshot hotkeys must be different"));
@@ -2686,71 +2723,66 @@ pub fn handle_global_shortcut(app: &AppHandle, shortcut: &Shortcut) {
                 },
             );
         } else if is_clip {
-            match save_replay_clip(&app_handle) {
-                Ok(item) => {
-                    overlay::show_overlay_notification(
-                        &app_handle,
-                        "clip",
-                        crate::tr!("Clip sauvegardé", "Clip saved"),
-                        item.game_name
-                            .clone()
-                            .unwrap_or_else(|| item.filename.clone()),
-                    );
-                    let _ = app_handle.emit("capture-created", item);
-                    let _ = app_handle.emit(
-                        "capture-notice",
-                        CaptureNoticePayload {
-                            message: crate::tr!("Clip sauvegardé", "Clip saved"),
-                            kind: "clip".to_string(),
-                            play_sound: sound,
-                        },
-                    );
-                }
-                Err(err) => {
-                    let _ = app_handle.emit(
-                        "capture-notice",
-                        CaptureNoticePayload {
-                            message: err,
-                            kind: "error".to_string(),
-                            play_sound: false,
-                        },
-                    );
-                }
-            }
+            save_clip_with_feedback(&app_handle);
         } else if is_screen {
-            match take_screenshot(&app_handle) {
-                Ok(item) => {
-                    overlay::show_overlay_notification(
-                        &app_handle,
-                        "screenshot",
-                        crate::tr!("Screenshot enregistré", "Screenshot saved"),
-                        item.game_name
-                            .clone()
-                            .unwrap_or_else(|| item.filename.clone()),
-                    );
-                    let _ = app_handle.emit("capture-created", item);
-                    let _ = app_handle.emit(
-                        "capture-notice",
-                        CaptureNoticePayload {
-                            message: crate::tr!("Screenshot enregistré", "Screenshot saved"),
-                            kind: "screenshot".to_string(),
-                            play_sound: sound,
-                        },
-                    );
-                }
-                Err(err) => {
-                    let _ = app_handle.emit(
-                        "capture-notice",
-                        CaptureNoticePayload {
-                            message: err,
-                            kind: "error".to_string(),
-                            play_sound: false,
-                        },
-                    );
-                }
-            }
+            screenshot_with_feedback(&app_handle);
         }
     });
+}
+
+/// Saves a replay clip and reports it (overlay, toast, sound) like the hotkey does.
+pub fn save_clip_with_feedback(app: &AppHandle) {
+    notify_capture_result(
+        app,
+        save_replay_clip(app),
+        "clip",
+        crate::tr!("Clip sauvegardé", "Clip saved"),
+    );
+}
+
+/// Takes a screenshot and reports it like the hotkey does.
+pub fn screenshot_with_feedback(app: &AppHandle) {
+    notify_capture_result(
+        app,
+        take_screenshot(app),
+        "screenshot",
+        crate::tr!("Screenshot enregistré", "Screenshot saved"),
+    );
+}
+
+fn notify_capture_result(app: &AppHandle, result: Result<CaptureItem, String>, kind: &str, message: String) {
+    match result {
+        Ok(item) => {
+            let sound = load_settings(app).capture.sound_feedback;
+            overlay::show_overlay_notification(
+                app,
+                kind,
+                message.clone(),
+                item.game_name
+                    .clone()
+                    .unwrap_or_else(|| item.filename.clone()),
+            );
+            let _ = app.emit("capture-created", item);
+            let _ = app.emit(
+                "capture-notice",
+                CaptureNoticePayload {
+                    message,
+                    kind: kind.to_string(),
+                    play_sound: sound,
+                },
+            );
+        }
+        Err(err) => {
+            let _ = app.emit(
+                "capture-notice",
+                CaptureNoticePayload {
+                    message: err,
+                    kind: "error".to_string(),
+                    play_sound: false,
+                },
+            );
+        }
+    }
 }
 
 #[cfg(test)]

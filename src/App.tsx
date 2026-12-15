@@ -108,6 +108,7 @@ export default function App() {
       max_storage_gb: 0,
       overlay_enabled: true,
       overlay_position: "top-right",
+      clips_enabled: true,
     },
   });
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("activity");
@@ -379,6 +380,11 @@ export default function App() {
       void api.getGames().then(setGames).catch(() => {});
     });
 
+    // Clipping toggled from the tray menu.
+    const unlistenCaptureSettings = listen<AppSettings>("capture-settings-changed", (event) => {
+      setSettings(event.payload);
+    });
+
     const unlistenReplay = listen<ReplayStatus>(
       "replay-status-changed",
       (event) => {
@@ -392,6 +398,7 @@ export default function App() {
       void unlistenPlaytime.then((fn) => fn());
       void unlistenLibrary.then((fn) => fn());
       void unlistenReplay.then((fn) => fn());
+      void unlistenCaptureSettings.then((fn) => fn());
       void unlistenThumbs.then((fn) => fn());
     };
   }, [showToast, loadLibrary]);

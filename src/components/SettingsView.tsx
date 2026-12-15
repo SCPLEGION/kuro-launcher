@@ -631,6 +631,27 @@ export function SettingsView({
                   </div>
                 )}
 
+                <div className="rounded-2xl bg-white/[0.05] p-5 flex items-center justify-between gap-4">
+                  <div>
+                    <div className="text-sm font-semibold text-white">
+                      {pick("Clips", "Clipping", "Clips", "Clips")}
+                    </div>
+                    <div className="text-xs text-white/50 mt-0.5">
+                      {pick(
+                        "Replay, raccourcis Clip et Marqueur, et auto-clips. Les screenshots restent actifs.",
+                        "Replay, Clip and Bookmark hotkeys, and auto-clips. Screenshots keep working.",
+                        "Repetición, atajos de Clip y Marcador, y auto-clips. Las capturas siguen activas.",
+                        "Replay, Clip- und Marker-Kürzel sowie Auto-Clips. Screenshots bleiben aktiv."
+                      )}
+                    </div>
+                  </div>
+                  <CorbelSwitch
+                    on={settings.capture.clips_enabled}
+                    label="Clipping"
+                    onChange={(v) => void applyCapturePatch({ clips_enabled: v })}
+                  />
+                </div>
+
                 <CaptureRepairCard />
 
                 {/* Global Hotkeys */}
