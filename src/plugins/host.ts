@@ -225,7 +225,9 @@ function makeContext(info: { id: string; name: string; version: string; dir: str
     return once;
   };
   const checkId = (kind: string, sub: string) => {
-    if (!ID_RE.test(sub)) throw new Error(`${kind} id "${sub}" may only use a-z, 0-9, - and _`);
+    if (!ID_RE.test(sub) || sub.includes("--")) {
+      throw new Error(`${kind} id "${sub}" may only use a-z, 0-9, - and _ (no "--")`);
+    }
   };
   const call = (fn: "play" | "stop" | "select" | "openDetails", ref: GameRef) => {
     const game = resolveGame(ref);

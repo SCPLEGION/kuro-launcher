@@ -84,8 +84,11 @@ pub fn plugins_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| crate::tr!("Dossier introuvable: {e}", "Folder not found: {e}"))
 }
 
+/// Also rejects "--": overhaul theme ids are "<plugin>--<overhaul>", so a plugin
+/// named "a--b" could otherwise shadow plugin "a"'s overhaul "b--…".
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
+        && !id.contains("--")
         && id.len() <= 64
         && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
         && id.as_bytes()[0].is_ascii_alphanumeric()
@@ -99,6 +102,17 @@ fn inner_path(dir: &Path, rel: &str) -> Option<PathBuf> {
     } else {
         None
     }
+}
+
+/// Resolves symlinks and refuses files that end up outside the plugin folder.
+fn contained_file(dir: &Path, rel: &str) -> Result<PathBuf, String> {
+    let path = inner_path(dir, rel).ok_or_else(|| format!("\"{rel}\" must be a path inside the plugin folder"))?;
+    let root = fs::canonicalize(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let real = fs::canonicalize(&path).map_err(|e| format!("{rel}: {e}"))?;
+    if !real.starts_with(&root) {
+        return Err(format!("\"{rel}\" points outside the plugin folder"));
+    }
+    Ok(real)
 }
 
 fn read_small(path: &Path) -> Result<String, String> {
@@ -221,10 +235,9 @@ pub fn read_user_plugin(app: AppHandle, id: String) -> Result<UserPluginSource, 
     if let Some(err) = check(&dir, &id, &m) {
         return Err(err);
     }
-    // check() already confirmed both paths stay inside the folder.
-    let code = read_small(&inner_path(&dir, &m.main).unwrap_or_default())?;
+    let code = read_small(&contained_file(&dir, &m.main)?)?;
     let style = match &m.style {
-        Some(s) => Some(read_small(&inner_path(&dir, s).unwrap_or_default())?),
+        Some(s) => Some(read_small(&contained_file(&dir, s)?)?),
         None => None,
     };
     Ok(UserPluginSource { id, code, style })
@@ -249,6 +262,7 @@ mod tests {
         assert!(!valid_id("-x"));
         assert!(!valid_id("Hello"));
         assert!(!valid_id("../x"));
+        assert!(!valid_id("a--b"));
     }
 
     #[test]
@@ -258,5 +272,19 @@ mod tests {
         assert_eq!(inner_path(d, "./dist/main.js"), Some(PathBuf::from("/p/./dist/main.js")));
         assert_eq!(inner_path(d, "../x.js"), None);
         assert_eq!(inner_path(d, "/etc/passwd"), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn symlinks_cannot_escape() {
+        let root = std::env::temp_dir().join(format!("kuro-plg-{}", std::process::id()));
+        let dir = root.join("p");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(root.join("secret.txt"), "x").unwrap();
+        fs::write(dir.join("index.js"), "export function activate() {}").unwrap();
+        std::os::unix::fs::symlink(root.join("secret.txt"), dir.join("leak.js")).unwrap();
+        assert!(contained_file(&dir, "index.js").is_ok());
+        assert!(contained_file(&dir, "leak.js").is_err());
+        let _ = fs::remove_dir_all(&root);
     }
 }

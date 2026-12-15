@@ -632,7 +632,9 @@ pub fn launch_game(
             .as_ref()
             .map(|g| g.name.clone())
             .unwrap_or_else(|| id.clone());
-        let resolved_exe = exe_path.clone().or_else(|| found.and_then(|g| g.exe_path));
+        // Paths come from our own scan, never from the webview: it must not be able to
+        // start an arbitrary program.
+        let resolved_exe = found.and_then(|g| g.exe_path);
         trigger_launch_boost_if_enabled(&settings, &id, gname, resolved_exe.clone());
         launch_external_launcher_game(
             &id,
@@ -647,7 +649,15 @@ pub fn launch_game(
         return Ok(());
     }
 
-    let path_str = exe_path.ok_or_else(|| crate::tr!("Chemin .exe manquant", "Missing .exe path"))?;
+    // Only games the user added themselves; the path is read from the settings,
+    // not taken from the webview.
+    let _ = exe_path;
+    let path_str = settings
+        .custom_games
+        .iter()
+        .find(|g| g.id == id)
+        .map(|g| g.exe_path.clone())
+        .ok_or_else(|| crate::tr!("Jeu introuvable", "Game not found"))?;
     let path = Path::new(&path_str);
     if !path.exists() {
         return Err(crate::tr!("Exécutable introuvable: {path_str}", "Program not found: {path_str}"));
@@ -1039,7 +1049,7 @@ pub fn stop_game(
             .install_dir
             .as_ref()
             .map(|dir| format!("{}\\", normalize_win_path(dir).trim_end_matches('\\')));
-        let resolved_exe = exe_path.or_else(|| epic_game.exe_path.clone());
+        let resolved_exe = epic_game.exe_path.clone();
         let norm_exe = resolved_exe.as_ref().map(|p| normalize_win_path(p));
         let exe_fname = resolved_exe
             .as_ref()
@@ -1103,9 +1113,7 @@ pub fn stop_game(
         {
             None
         } else {
-            exe_path
-                .or(target_game.exe_path)
-                .map(|p| normalize_win_path(&p))
+            target_game.exe_path.map(|p| normalize_win_path(&p))
         };
 
         for (pid, proc_info) in sys.processes() {
@@ -1148,13 +1156,13 @@ pub fn stop_game(
         }
     } else {
         let settings = load_settings(&app);
-        let resolved_exe = exe_path.or_else(|| {
-            settings
-                .custom_games
-                .into_iter()
-                .find(|g| g.id == id)
-                .map(|g| g.exe_path)
-        });
+        // Paths from the settings only: the webview must not pick which process to kill.
+        let _ = exe_path;
+        let resolved_exe = settings
+            .custom_games
+            .into_iter()
+            .find(|g| g.id == id)
+            .map(|g| g.exe_path);
         let path_str = resolved_exe.ok_or_else(|| crate::tr!("Chemin .exe introuvable", ".exe path not found"))?;
         let norm_exe = normalize_win_path(&path_str);
         let fname = Path::new(&path_str)
