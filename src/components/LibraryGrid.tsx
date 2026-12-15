@@ -581,7 +581,8 @@ export function LibraryGrid({
       className="fixed inset-0 z-20 flex flex-col bg-zinc-950 pt-[84px] overflow-hidden"
     >
       {/* Page-wide art of the hovered game, fading into the page like the home screen */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[78vh]">
+      {/* Own GPU layer: otherwise WebKit repaints this art under every scrolled frame */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[78vh] transform-gpu will-change-transform">
         <AnimatePresence initial={false}>
           {banner && (
             <motion.img
@@ -602,7 +603,7 @@ export function LibraryGrid({
       </div>
 
       <div className="relative flex flex-col flex-1 min-h-0">
-        <div onScroll={onGridScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10">
+        <div onScroll={onGridScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10 transform-gpu will-change-transform">
           {/* Hovered game, presented like the home hero */}
           {banner && (
             <div className="pt-[6vh] pb-8 min-h-[34vh] flex flex-col justify-end items-start">
