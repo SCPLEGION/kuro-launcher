@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { usePluginRegistry } from "../plugins/host";
 import { findTheme, loadDevTheme, themeOptions, type ThemeEntry } from "./registry";
 import type { DevTheme, ThemeSound } from "./types";
 
@@ -43,7 +44,10 @@ export function useDevTheme(): DevThemeController {
  * `save` persists through the app settings.
  */
 export function useDevThemeController(state: DevThemeState, save: (next: DevThemeState) => void): DevThemeController {
-  const known = findTheme(state.theme) ? state.theme : "";
+  // Plugin overhauls register after startup; re-check the saved theme when they do.
+  usePluginRegistry();
+  const entry = findTheme(state.theme);
+  const known = entry ? state.theme : "";
   const [theme, setLoaded] = useState<DevTheme | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const stateRef = useRef(state);
@@ -61,9 +65,9 @@ export function useDevThemeController(state: DevThemeState, save: (next: DevThem
     return () => {
       alive = false;
     };
-  }, [known]);
+  }, [known, entry]);
 
-  const options = useMemo(() => themeOptions(known, state.options), [known, state.options]);
+  const options = useMemo(() => themeOptions(known, state.options), [known, state.options, entry]);
 
   useEffect(() => {
     if (!theme || !known) return;
@@ -96,7 +100,7 @@ export function useDevThemeController(state: DevThemeState, save: (next: DevThem
 
   return {
     themeId: known,
-    entry: findTheme(known),
+    entry: known ? entry : undefined,
     theme: known ? theme : null,
     unlocked: state.unlocked,
     options,

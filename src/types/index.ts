@@ -177,6 +177,7 @@ export interface AppSettings {
   game_boost_profiles?: Record<string, string>;
   game_launch_args?: Record<string, string>;
   enabled_plugins?: string[];
+  enabled_user_plugins?: string[];
   gamepad_enabled?: boolean;
   gamepad_home_shortcut?: boolean;
   collections?: GameCollection[];
@@ -365,7 +366,29 @@ export interface CacheCleanResult {
   sources_cleaned: string[];
 }
 
-export type ViewMode = "hero" | "library" | "captures" | "settings";
+/** Built-in pages, plus `plugin:<plugin id>/<tab id>` for tabs added by community plugins. */
+export type ViewMode = "hero" | "library" | "captures" | "settings" | `plugin:${string}`;
+
+/** A community plugin folder (see src-tauri/src/user_plugins.rs). */
+export interface UserPluginInfo {
+  id: string;
+  name: string;
+  version: string;
+  author: string;
+  description: string;
+  kind: "extension" | "overhaul";
+  api: number;
+  homepage: string | null;
+  dir: string;
+  enabled: boolean;
+  error: string | null;
+}
+
+export interface UserPluginSource {
+  id: string;
+  code: string;
+  style: string | null;
+}
 
 export interface PluginInfo {
   id: string;

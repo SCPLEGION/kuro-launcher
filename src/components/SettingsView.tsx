@@ -46,6 +46,7 @@ import { PLATFORM_LABELS, PLATFORM_ORDER } from "../lib/platforms";
 import { refreshPlatformInfo, usePlatformInfo } from "../lib/platformInfo";
 import { useDevTheme } from "../themes/DevThemeContext";
 import { ThemeList } from "../themes/ThemePicker";
+import { usePluginRegistry } from "../plugins/host";
 import { ActivityHeatmap } from "./ActivityHeatmap";
 import { PluginsPanel } from "./PluginsPanel";
 import { GamepadSettingsCard } from "./GamepadSettingsCard";
@@ -2693,7 +2694,8 @@ function CaptureRepairCard() {
 function DevThemesSection() {
   const { pick } = useI18n();
   const { unlocked } = useDevTheme();
-  if (!unlocked) return null;
+  const { overhauls } = usePluginRegistry();
+  if (!unlocked && overhauls.length === 0) return null;
   return (
     <div className="rounded-2xl bg-white/[0.03] p-5 flex flex-col gap-3">
       <div className="text-xs font-medium text-white/35 uppercase tracking-wider">

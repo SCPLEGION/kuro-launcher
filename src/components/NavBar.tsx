@@ -12,11 +12,13 @@ export function NavBar({
   onSelectView,
   onLogoTap,
   logoGlitch = false,
+  pluginTabs = [],
 }: {
   activeView: ViewMode;
   onSelectView: (view: ViewMode) => void;
   onLogoTap?: () => void;
   logoGlitch?: boolean;
+  pluginTabs?: { view: ViewMode; label: string }[];
 }) {
   const { pick } = useI18n();
   const items: { id: ViewMode; label: string }[] = [
@@ -24,6 +26,7 @@ export function NavBar({
     { id: "library", label: pick("Bibliothèque", "Library", "Biblioteca", "Bibliothek", "Biblioteka") },
     // Always shown: saved clips stay viewable even when recording isn't available here
     { id: "captures", label: pick("Clips", "Clips", "Clips", "Clips", "Klipy") },
+    ...pluginTabs.map((t) => ({ id: t.view, label: t.label })),
     { id: "settings", label: pick("Paramètres", "Settings", "Ajustes", "Einstellungen", "Ustawienia") },
   ];
 

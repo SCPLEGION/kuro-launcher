@@ -37,6 +37,8 @@ import { refreshPlatformInfo } from "./lib/platformInfo";
 import { DevThemeProvider, useDevThemeController } from "./themes/DevThemeContext";
 import { ThemePicker, useLogoTaps } from "./themes/ThemePicker";
 import type { ThemeLaunch } from "./themes/types";
+import { syncLauncher, syncPlugins, usePluginRegistry } from "./plugins/host";
+import { PluginTabView } from "./plugins/PluginTabView";
 
 // Settings (charts, plugins…) and Captures (video editor) are most of the UI
 // code: split out so startup only parses the home screen, then preloaded once idle.
@@ -1220,6 +1222,36 @@ export default function App() {
   const ThemeLibrary = devTheme.theme?.components?.Library;
   const ThemeLaunchOverlay = devTheme.theme?.components?.LaunchOverlay;
   const ThemeOverlay = devTheme.theme?.components?.Overlay;
+  const pluginTabs = usePluginRegistry().tabs;
+  const activePluginTab = pluginTabs.find((t) => t.view === viewMode);
+  const navTabs = useMemo(() => pluginTabs.map(({ view, label }) => ({ view, label })), [pluginTabs]);
+
+  useEffect(() => {
+    void syncPlugins();
+  }, []);
+
+  // Community plugins read the launcher through this bridge (src/plugins/host.ts).
+  useEffect(() => {
+    syncLauncher(
+      { games: sortedGames, runningGameIds, selectedGame, activeView: viewMode, language: lang },
+      {
+        play: (g) => void handlePlay(g),
+        stop: (g) => void handleStop(g),
+        select: handleSelectGame,
+        openDetails: (g) => setDetailsGameId(g.id),
+        navigate: (mode) => {
+          if (mode === "library") setLibraryFilter("all");
+          setViewMode(mode);
+        },
+        toast: showToast,
+      }
+    );
+  });
+
+  // A plugin tab that disappears (plugin turned off) sends the user home.
+  useEffect(() => {
+    if (viewMode.startsWith("plugin:") && !activePluginTab) setViewMode("hero");
+  }, [viewMode, activePluginTab]);
   const openLibrary = () => {
     setLibraryFilter("all");
     setViewMode("library");
@@ -1261,6 +1293,7 @@ export default function App() {
           }}
           onLogoTap={logoTaps.tap}
           logoGlitch={logoTaps.glitch}
+          pluginTabs={navTabs}
         />
 
         {/* Frameless Title Bar + Top-Right Quick Game Dock & Profile */}
@@ -1500,6 +1533,10 @@ export default function App() {
                 onClose={() => setViewMode("hero")}
               />
             </Suspense>
+          )}
+
+          {activePluginTab && (
+            <PluginTabView key={activePluginTab.view} tab={activePluginTab} onClose={() => setViewMode("hero")} />
           )}
 
           {/* Settings & Activity Overlay */}

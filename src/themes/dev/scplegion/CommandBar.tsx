@@ -3,7 +3,7 @@ import { useDevTheme } from "../../DevThemeContext";
 import { DEV_THEMES } from "../../registry";
 import type { ThemeOverlayProps } from "../../types";
 import type { ViewMode } from "../../../types";
-import { PROMPT, VIEW_PATHS, findGame, fmtPlaytime } from "./util";
+import { PROMPT, findGame, viewPath, fmtPlaytime } from "./util";
 
 const CD: Record<string, ViewMode> = {
   "~": "hero",
@@ -56,7 +56,7 @@ export function CommandBar({ games, activeView, navigate, play, select }: ThemeO
   const run = (raw: string) => {
     const line = raw.trim();
     if (!line) return;
-    print(`${PROMPT}:${VIEW_PATHS[activeView]}$ ${line}`);
+    print(`${PROMPT}:${viewPath(activeView)}$ ${line}`);
     setHistory((h) => [line, ...h.filter((x) => x !== line)].slice(0, 30));
     const [cmd, ...rest] = line.split(/\s+/);
     const arg = rest.join(" ");
@@ -127,7 +127,7 @@ export function CommandBar({ games, activeView, navigate, play, select }: ThemeO
       )}
       <label className="scp-cmd-line">
         <span className="scp-green">{PROMPT}</span>
-        <span className="scp-sub">:{VIEW_PATHS[activeView]}$&nbsp;</span>
+        <span className="scp-sub">:{viewPath(activeView)}$&nbsp;</span>
         <input
           ref={input}
           value={value}

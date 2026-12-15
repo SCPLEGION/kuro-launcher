@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useI18n } from "../lib/i18n";
 import { useDevTheme } from "./DevThemeContext";
-import { DEV_THEMES } from "./registry";
+import { useThemeEntries } from "./registry";
 
 const TAPS = 7;
 const WINDOW_MS = 2000;
@@ -32,6 +32,8 @@ export function useLogoTaps(onSequence: () => void) {
 export function ThemeList() {
   const { pick } = useI18n();
   const ctl = useDevTheme();
+  // Plugin overhauls are always listed; built-in dev themes stay behind the logo sequence.
+  const themes = useThemeEntries().filter((t) => t.pluginId || ctl.unlocked);
   const row = (active: boolean) =>
     `w-full text-left rounded-xl px-4 py-3 transition-colors ${
       active ? "bg-white text-zinc-950" : "bg-white/[0.05] text-white hover:bg-white/[0.09]"
@@ -42,7 +44,7 @@ export function ThemeList() {
         <span className="text-sm font-semibold">{pick("Par défaut", "Default", "Predeterminado", "Standard", "Domyślny")}</span>
         <span className={`block text-xs ${!ctl.themeId ? "text-zinc-950/60" : "text-white/45"}`}>Kuro · Ctrl+Shift+D</span>
       </button>
-      {DEV_THEMES.map((t) => {
+      {themes.map((t) => {
         const active = ctl.themeId === t.id;
         const opts = ctl.optionsFor(t.id);
         return (

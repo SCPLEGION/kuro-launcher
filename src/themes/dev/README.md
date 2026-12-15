@@ -58,3 +58,8 @@ npm package so they land in the theme's lazy chunk and cost nothing at startup.
 Set `"dev_theme": "<id>"` in the app's settings file (`launcher_data.json` in
 the app config folder) and restart, or pick it from the theme list.
 **Ctrl+Shift+D** always switches back to the default look.
+
+## Shipping a theme without rebuilding Kuro
+
+The same `DevTheme` object can come from a community plugin through
+`kuro.registerOverhaul()`; see [docs/plugins](../../../docs/plugins/README.md).

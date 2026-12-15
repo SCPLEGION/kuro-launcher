@@ -10,6 +10,10 @@ export const VIEW_PATHS: Record<ViewMode, string> = {
   settings: "~/settings",
 };
 
+/** Prompt path for any page, plugin tabs included. */
+export const viewPath = (view: ViewMode): string =>
+  view.startsWith("plugin:") ? `~/${view.slice(view.indexOf("/") + 1)}` : VIEW_PATHS[view];
+
 export const VIEW_NAMES: Record<ViewMode, string> = {
   hero: "start",
   library: "library",

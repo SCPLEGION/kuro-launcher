@@ -17,6 +17,8 @@ import type {
   PlatformInfo,
   PlaytimeAnalytics,
   PluginInfo,
+  UserPluginInfo,
+  UserPluginSource,
   ProfileCustomization,
   ReplayStatus,
   ShareLinkResult,
@@ -143,6 +145,11 @@ export const api = {
     invoke<AppSettings>("update_gamepad_settings", { enabled, homeShortcut }),
   setPluginEnabled: (id: string, enabled: boolean) =>
     invoke<PluginInfo[]>("set_plugin_enabled", { id, enabled }),
+  listUserPlugins: () => invoke<UserPluginInfo[]>("list_user_plugins"),
+  setUserPluginEnabled: (id: string, enabled: boolean) =>
+    invoke<UserPluginInfo[]>("set_user_plugin_enabled", { id, enabled }),
+  readUserPlugin: (id: string) => invoke<UserPluginSource>("read_user_plugin", { id }),
+  openUserPluginsFolder: () => invoke<void>("open_user_plugins_folder"),
   updatePreferences: (preferences: LauncherPreferences) =>
     invoke<AppSettings>("update_preferences", { preferences }),
   updateProfileCustomization: (profile: ProfileCustomization) =>

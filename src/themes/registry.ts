@@ -1,3 +1,4 @@
+import { findOverhaul, usePluginRegistry } from "../plugins/host";
 import type { DevTheme, ThemeMeta } from "./types";
 
 // Every folder in ./dev with a meta.ts + index.tsx is a theme; its folder name is its id.
@@ -8,6 +9,8 @@ const folderId = (path: string) => path.split("/")[2];
 
 export interface ThemeEntry extends ThemeMeta {
   id: string;
+  /** Set for overhauls registered by a community plugin. */
+  pluginId?: string;
 }
 
 export const DEV_THEMES: ThemeEntry[] = Object.entries(metas)
@@ -16,10 +19,17 @@ export const DEV_THEMES: ThemeEntry[] = Object.entries(metas)
   .sort((a, b) => a.name.localeCompare(b.name));
 
 export function findTheme(id: string): ThemeEntry | undefined {
-  return DEV_THEMES.find((t) => t.id === id);
+  return DEV_THEMES.find((t) => t.id === id) ?? findOverhaul(id);
+}
+
+/** Built-in dev themes followed by plugin overhauls; re-renders when plugins change. */
+export function useThemeEntries(): ThemeEntry[] {
+  return [...DEV_THEMES, ...usePluginRegistry().overhauls];
 }
 
 export async function loadDevTheme(id: string): Promise<DevTheme | null> {
+  const overhaul = findOverhaul(id);
+  if (overhaul) return overhaul.theme;
   const load = loaders[`./dev/${id}/index.tsx`];
   if (!load) return null;
   return (await load()).default;

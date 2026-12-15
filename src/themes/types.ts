@@ -24,6 +24,8 @@ export interface ThemeNavProps {
   onLogoTap: () => void;
   /** True for a moment after the logo sequence completes. */
   logoGlitch: boolean;
+  /** Pages added by community plugins, in display order. */
+  pluginTabs: { view: ViewMode; label: string }[];
 }
 
 export interface ThemeHomeProps {

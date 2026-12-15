@@ -2,8 +2,14 @@ import { useEffect, useState } from "react";
 import type { ThemeNavProps } from "../../types";
 import { PROMPT, VIEW_NAMES, VIEW_ORDER } from "./util";
 
-/** tmux-style status bar along the bottom edge; Alt+1..4 switch windows. */
-export function Nav({ activeView, onSelectView, onLogoTap, logoGlitch }: ThemeNavProps) {
+/** tmux-style status bar along the bottom edge; Alt+1..9 switch windows. */
+export function Nav({ activeView, onSelectView, onLogoTap, logoGlitch, pluginTabs }: ThemeNavProps) {
+  const windows = [
+    ...VIEW_ORDER.slice(0, 3).map((view) => ({ view, name: VIEW_NAMES[view] })),
+    ...pluginTabs.map((t) => ({ view: t.view, name: t.label.toLowerCase() })),
+    { view: VIEW_ORDER[3], name: VIEW_NAMES[VIEW_ORDER[3]] },
+  ];
+
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const t = window.setInterval(() => setClock(new Date()), 15_000);
@@ -13,7 +19,7 @@ export function Nav({ activeView, onSelectView, onLogoTap, logoGlitch }: ThemeNa
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey) return;
-      const view = VIEW_ORDER[Number(e.key) - 1];
+      const view = windows[Number(e.key) - 1]?.view;
       if (view) {
         e.preventDefault();
         onSelectView(view);
@@ -21,7 +27,7 @@ export function Nav({ activeView, onSelectView, onLogoTap, logoGlitch }: ThemeNa
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onSelectView]);
+  }, [onSelectView, windows]);
 
   const hh = String(clock.getHours()).padStart(2, "0");
   const mm = String(clock.getMinutes()).padStart(2, "0");
@@ -40,7 +46,7 @@ export function Nav({ activeView, onSelectView, onLogoTap, logoGlitch }: ThemeNa
         [KURO]
       </button>
       <div className="scp-status-windows" role="tablist">
-        {VIEW_ORDER.map((view, i) => (
+        {windows.map(({ view, name }, i) => (
           <button
             key={view}
             type="button"
@@ -49,7 +55,7 @@ export function Nav({ activeView, onSelectView, onLogoTap, logoGlitch }: ThemeNa
             onClick={() => onSelectView(view)}
             className={activeView === view ? "is-active" : ""}
           >
-            {i + 1}:{VIEW_NAMES[view]}
+            {i + 1}:{name}
             {activeView === view ? "*" : " "}
           </button>
         ))}
