@@ -671,23 +671,22 @@ pub fn launch_game(
         .unwrap_or_else(|| id.clone());
     trigger_launch_boost_if_enabled(&settings, &id, custom_name, Some(path_str.clone()));
 
-    // Linux: Windows executables go through umu-run (Proton) or plain wine
+    // Linux: Windows executables go through the runner picked for this game
+    // (or the default one): umu-run, wine or a specific Proton.
     #[cfg(target_os = "linux")]
     let mut cmd = if path_str.to_ascii_lowercase().ends_with(".exe") {
-        let runner = if Command::new("umu-run")
-            .arg("--help")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .is_ok()
-        {
-            "umu-run"
-        } else {
-            "wine"
-        };
-        let mut c = Command::new(runner);
-        c.arg(path);
-        c
+        let runner = settings
+            .custom_games
+            .iter()
+            .find(|g| g.id == id)
+            .and_then(|g| g.runner.clone())
+            .unwrap_or_else(|| settings.default_runner.clone());
+        let prefix = app
+            .path()
+            .app_data_dir()
+            .map(|d| d.join("prefixes").join(&id))
+            .map_err(|e| crate::tr!("Dossier introuvable: {e}", "Folder not found: {e}"))?;
+        crate::wine_runners::command_for(&runner, path, &prefix)
     } else {
         Command::new(path)
     };
@@ -992,6 +991,35 @@ pub fn set_plugin_enabled(
     }
     save_settings_to_disk(&app, &settings)?;
     Ok(plugins::list_plugins(&settings.enabled_plugins))
+}
+
+#[tauri::command]
+pub fn list_wine_runners() -> Vec<crate::wine_runners::WineRunner> {
+    crate::wine_runners::list_runners()
+}
+
+/// Runner for one custom game, or the default when `game_id` is None.
+/// `runner` = "" means auto / use the default.
+#[tauri::command]
+pub fn set_wine_runner(app: AppHandle, game_id: Option<String>, runner: String) -> Result<AppSettings, String> {
+    let runner = runner.trim().to_string();
+    if !crate::wine_runners::is_valid_runner(&runner) {
+        return Err(crate::tr!("Runner introuvable: {runner}", "Runner not found: {runner}"));
+    }
+    let mut settings = load_settings(&app);
+    match game_id {
+        Some(id) => {
+            let game = settings
+                .custom_games
+                .iter_mut()
+                .find(|g| g.id == id)
+                .ok_or_else(|| crate::tr!("Jeu introuvable", "Game not found"))?;
+            game.runner = (!runner.is_empty()).then_some(runner);
+        }
+        None => settings.default_runner = runner,
+    }
+    save_settings_to_disk(&app, &settings)?;
+    Ok(settings)
 }
 
 #[tauri::command]
@@ -1440,6 +1468,7 @@ pub async fn add_custom_game(
         last_played: 0,
         steam_appid,
         metadata_checked: true,
+        runner: None,
     };
 
     let mut settings = load_settings(&app);

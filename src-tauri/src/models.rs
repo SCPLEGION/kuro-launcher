@@ -71,6 +71,9 @@ pub struct CustomGame {
     /// The store was already searched for this game (found or not).
     #[serde(default)]
     pub metadata_checked: bool,
+    /// Linux: runner for a Windows .exe (see wine_runners.rs); None = the default one.
+    #[serde(default)]
+    pub runner: Option<String>,
 }
 
 fn default_clip_hotkey() -> String {
@@ -314,6 +317,9 @@ pub struct AppSettings {
     /// Community plugins turned on by the user (see user_plugins.rs).
     #[serde(default)]
     pub enabled_user_plugins: Vec<String>,
+    /// Linux: default runner for Windows .exe custom games ("" = auto).
+    #[serde(default)]
+    pub default_runner: String,
     /// Controller navigation in the launcher UI.
     #[serde(default = "default_true")]
     pub gamepad_enabled: bool,
@@ -381,6 +387,7 @@ impl Default for AppSettings {
             game_launch_args: HashMap::new(),
             enabled_plugins: Vec::new(),
             enabled_user_plugins: Vec::new(),
+            default_runner: String::new(),
             gamepad_enabled: true,
             gamepad_home_shortcut: true,
             collections: Vec::new(),

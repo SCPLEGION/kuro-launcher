@@ -55,6 +55,7 @@ import { BoostPanel } from "./BoostPanel";
 import { AchievementsPanel } from "./AchievementsPanel";
 import { StreamableCard } from "./StreamableCard";
 import { PcGamesCard } from "./PcGamesCard";
+import { useWineRunners, WineRunnerSelect } from "./WineRunnerSelect";
 import { FpsTestCard } from "./FpsTestCard";
 import {
   ActivityKpiGrid,
@@ -275,6 +276,7 @@ interface SettingsViewProps {
   ) => Promise<void>;
   onRemoveCustomGame: (gameId: string) => Promise<void>;
   onRescanSteam: () => void;
+  onSettingsChanged: (settings: AppSettings) => void;
   onClose: () => void;
 }
 
@@ -299,6 +301,7 @@ export function SettingsView({
   onAddCustomGame,
   onRemoveCustomGame,
   onRescanSteam,
+  onSettingsChanged,
 }: SettingsViewProps) {
   useEffect(() => {
     dlog("mount", "SettingsView mounted");
@@ -471,6 +474,15 @@ export function SettingsView({
   };
 
   const platform = usePlatformInfo();
+  const showRunners = platform?.os === "linux";
+  const [runners, refreshRunners] = useWineRunners();
+  const setRunner = async (gameId: string | null, runner: string) => {
+    try {
+      onSettingsChanged(await api.setWineRunner(gameId, runner));
+    } catch (err) {
+      setFormError(String(err));
+    }
+  };
   useEffect(() => {
     dlog("settings", `tab = ${tab}`, { platformLoaded: !!platform, os: platform?.os });
   }, [tab, platform]);
@@ -1802,9 +1814,42 @@ export function SettingsView({
                 {settings.custom_games.length > 0 && (
                   <div className="rounded-2xl bg-white/[0.05] p-5 flex flex-col gap-2.5">
                     <div className="text-xs font-semibold text-white/70 mb-1">
-                      {pick("Jeux ajoutés", "Added games", "Juegos añadidos", "Hinzugefügte Spiele")}{" "}
+                      {pick("Jeux ajoutés", "Added games", "Juegos añadidos", "Hinzugefügte Spiele", "Dodane gry")}{" "}
                       ({settings.custom_games.length})
                     </div>
+                    {showRunners && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 mb-1 border-b border-white/10">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-white">
+                            {pick("Lanceur Windows par défaut", "Default Windows runner", "Ejecutor de Windows por defecto", "Standard-Windows-Runner", "Domyślny runner dla .exe")}
+                          </div>
+                          <div className="text-[11px] text-white/45">
+                            {pick(
+                              "Pour les .exe : Wine, umu-run ou une version de Proton. Chaque Proton choisi garde un préfixe par jeu.",
+                              "For .exe games: Wine, umu-run or a Proton build. A chosen Proton keeps one prefix per game.",
+                              "Para los .exe: Wine, umu-run o una versión de Proton. Cada Proton elegido usa un prefijo por juego.",
+                              "Für .exe-Spiele: Wine, umu-run oder ein Proton-Build. Ein gewähltes Proton nutzt ein Präfix pro Spiel.",
+                              "Dla gier .exe: Wine, umu-run albo wybrany Proton. Wybrany Proton trzyma osobny prefix dla każdej gry."
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <WineRunnerSelect
+                            runners={runners}
+                            value={settings.default_runner ?? ""}
+                            onChange={(r) => void setRunner(null, r)}
+                          />
+                          <button
+                            type="button"
+                            onClick={refreshRunners}
+                            title={pick("Actualiser", "Rescan", "Actualizar", "Neu suchen", "Odśwież")}
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-white/45 hover:text-white hover:bg-white/10 transition"
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                     {settings.custom_games.map((cg) => (
                       <div
                         key={cg.id}
@@ -1818,6 +1863,14 @@ export function SettingsView({
                             {cg.exe_path}
                           </div>
                         </div>
+                        {showRunners && cg.exe_path.toLowerCase().endsWith(".exe") && (
+                          <WineRunnerSelect
+                            runners={runners}
+                            value={cg.runner ?? ""}
+                            defaultLabel={pick("Par défaut", "Default", "Predeterminado", "Standard", "Domyślny")}
+                            onChange={(r) => void setRunner(cg.id, r)}
+                          />
+                        )}
                         <button
                           onClick={() => void onRemoveCustomGame(cg.id)}
                           title={pick("Supprimer", "Delete", "Eliminar", "Löschen")}

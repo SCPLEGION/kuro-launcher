@@ -73,6 +73,16 @@ export interface CustomGame {
   hero_url: string | null;
   cover_url: string | null;
   last_played: number;
+  /** Linux: runner for a Windows .exe; null = the default one. */
+  runner?: string | null;
+}
+
+/** Something that can run a Windows .exe on Linux (see src-tauri/src/wine_runners.rs). */
+export interface WineRunner {
+  id: string;
+  name: string;
+  kind: "umu" | "wine" | "proton";
+  path: string | null;
 }
 
 export interface GameDetails {
@@ -178,6 +188,7 @@ export interface AppSettings {
   game_launch_args?: Record<string, string>;
   enabled_plugins?: string[];
   enabled_user_plugins?: string[];
+  default_runner?: string;
   gamepad_enabled?: boolean;
   gamepad_home_shortcut?: boolean;
   collections?: GameCollection[];

@@ -1575,6 +1575,7 @@ export default function App() {
                 onAddCustomGame={handleAddCustomGame}
                 onRemoveCustomGame={handleRemoveCustomGame}
                 onRescanSteam={() => void loadLibrary()}
+                onSettingsChanged={setSettings}
                 onClose={() => setViewMode("hero")}
               />
             </Suspense>

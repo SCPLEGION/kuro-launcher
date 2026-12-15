@@ -19,6 +19,7 @@ import type {
   PluginInfo,
   UserPluginInfo,
   UserPluginSource,
+  WineRunner,
   ProfileCustomization,
   ReplayStatus,
   ShareLinkResult,
@@ -150,6 +151,10 @@ export const api = {
     invoke<UserPluginInfo[]>("set_user_plugin_enabled", { id, enabled }),
   readUserPlugin: (id: string) => invoke<UserPluginSource>("read_user_plugin", { id }),
   openUserPluginsFolder: () => invoke<void>("open_user_plugins_folder"),
+  listWineRunners: () => invoke<WineRunner[]>("list_wine_runners"),
+  /** `gameId` null sets the default runner. */
+  setWineRunner: (gameId: string | null, runner: string) =>
+    invoke<AppSettings>("set_wine_runner", { gameId, runner }),
   updatePreferences: (preferences: LauncherPreferences) =>
     invoke<AppSettings>("update_preferences", { preferences }),
   updateProfileCustomization: (profile: ProfileCustomization) =>
