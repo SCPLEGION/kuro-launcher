@@ -221,7 +221,7 @@ function HotkeyRecorder({
           onClick={() => setListening((v) => !v)}
           className={`inline-flex items-center gap-2 px-4 h-9 rounded-full text-xs font-mono font-semibold transition ${
             listening
-              ? "bg-white text-zinc-950 animate-pulse"
+              ? "bg-accent text-zinc-950 animate-pulse"
               : "bg-white/[0.08] hover:bg-white/[0.15] text-white"
           }`}
         >
@@ -540,7 +540,7 @@ export function SettingsView({
                 aria-selected={active}
                 onClick={() => setTab(t.id)}
                 className={`h-9 px-4 rounded-full inline-flex items-center gap-2 text-sm font-semibold whitespace-nowrap shrink-0 transition ${
-                  active ? "bg-white text-zinc-950" : "bg-zinc-900 text-white/65 hover:text-white hover:bg-zinc-800"
+                  active ? "bg-accent text-zinc-950" : "bg-zinc-900 text-white/65 hover:text-white hover:bg-zinc-800"
                 }`}
               >
                 <Icon className="w-4 h-4" strokeWidth={1.85} />
@@ -824,7 +824,7 @@ export function SettingsView({
                               }
                               className={`px-3 h-7 rounded-full text-xs font-semibold transition ${
                                 on
-                                  ? "bg-white text-zinc-950"
+                                  ? "bg-accent text-zinc-950"
                                   : "text-white/65 hover:text-white"
                               }`}
                             >
@@ -882,7 +882,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -938,7 +938,7 @@ export function SettingsView({
                             onClick={() => void applyCapturePatch({ fps })}
                             className={`px-4 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -986,7 +986,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -1029,7 +1029,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -1073,7 +1073,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -1180,7 +1180,7 @@ export function SettingsView({
                         onClick={() => void applyCapturePatch({ audio_device: "auto" })}
                         className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                           (settings.capture.audio_device ?? "auto") === "auto"
-                            ? "bg-white text-zinc-950"
+                            ? "bg-accent text-zinc-950"
                             : "bg-white/[0.06] text-white/65 hover:text-white"
                         }`}
                       >
@@ -1197,7 +1197,7 @@ export function SettingsView({
                             onClick={() => void applyCapturePatch({ audio_device: dev })}
                             className={`px-3 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "bg-white/[0.06] text-white/65 hover:text-white"
                             }`}
                           >
@@ -1210,7 +1210,7 @@ export function SettingsView({
                         onClick={() => void applyCapturePatch({ audio_device: "none" })}
                         className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                           settings.capture.audio_device === "none"
-                            ? "bg-white text-zinc-950"
+                            ? "bg-accent text-zinc-950"
                             : "bg-white/[0.06] text-white/65 hover:text-white"
                         }`}
                       >
@@ -1244,7 +1244,7 @@ export function SettingsView({
                         onClick={() => void applyCapturePatch({ mic_device: "none" })}
                         className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                           (settings.capture.mic_device ?? "none") === "none"
-                            ? "bg-white text-zinc-950"
+                            ? "bg-accent text-zinc-950"
                             : "bg-white/[0.06] text-white/65 hover:text-white"
                         }`}
                       >
@@ -1269,7 +1269,7 @@ export function SettingsView({
                               }
                               className={`px-3 h-7 rounded-full text-xs font-semibold transition ${
                                 on
-                                  ? "bg-white text-zinc-950"
+                                  ? "bg-accent text-zinc-950"
                                   : "bg-white/[0.06] text-white/65 hover:text-white"
                               }`}
                             >
@@ -1352,7 +1352,7 @@ export function SettingsView({
                             }
                             className={`px-3 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -1667,7 +1667,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -1932,7 +1932,7 @@ export function SettingsView({
                             }
                             className={`flex items-center gap-2.5 rounded-xl p-2 pr-3 text-xs font-semibold transition ${
                               on
-                                ? "bg-white/15 ring-1 ring-white/70 text-white"
+                                ? "bg-accent/15 ring-1 ring-accent/70 text-white"
                                 : "bg-white/[0.05] text-white/70 hover:bg-white/10"
                             }`}
                           >
@@ -1987,7 +1987,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -2174,7 +2174,7 @@ export function SettingsView({
                           onClick={() => void onUpdatePreferences({ language: opt.id })}
                           className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                             on
-                              ? "bg-white text-zinc-950"
+                              ? "bg-accent text-zinc-950"
                               : "text-white/65 hover:text-white"
                           }`}
                         >
@@ -2219,7 +2219,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >
@@ -2327,7 +2327,7 @@ export function SettingsView({
                             }
                             className={`px-3.5 h-7 rounded-full text-xs font-semibold transition ${
                               on
-                                ? "bg-white text-zinc-950"
+                                ? "bg-accent text-zinc-950"
                                 : "text-white/65 hover:text-white"
                             }`}
                           >

@@ -40,6 +40,14 @@ import type { ThemeLaunch } from "./themes/types";
 import { syncLauncher, syncPlugins, usePluginRegistry } from "./plugins/host";
 import { PluginTabView } from "./plugins/PluginTabView";
 
+/** `--accent` (r g b) per palette: the colour of selected pills, tabs and chips. */
+const ACCENT_RGB: Record<string, string> = {
+  mono: "255 255 255",
+  ocean: "86 163 217",
+  sage: "143 209 173",
+  amber: "246 201 108",
+};
+
 // Settings (charts, plugins…) and Captures (video editor) are most of the UI
 // code: split out so startup only parses the home screen, then preloaded once idle.
 const loadSettingsView = () => import("./components/SettingsView");
@@ -319,6 +327,13 @@ export default function App() {
   useEffect(() => {
     return installSmoothWheelScroll(!(settings.reduced_motion ?? false));
   }, [settings.reduced_motion]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--accent",
+      ACCENT_RGB[settings.accent_palette ?? "mono"] ?? ACCENT_RGB.mono
+    );
+  }, [settings.accent_palette]);
 
   // The fullscreen mode also takes the whole screen; leaving it restores the window.
   const bigScreenMounted = useRef(false);
@@ -672,8 +687,13 @@ export default function App() {
       language: patch.language ?? settings.language ?? detectSystemLanguage(),
       auto_update: patch.auto_update ?? settings.auto_update ?? true,
     };
-    const updated = await api.updatePreferences(nextPrefs);
-    setSettings(updated);
+    // Show the change right away; the saved settings replace it when they arrive.
+    setSettings((prev) => ({ ...prev, ...nextPrefs }));
+    try {
+      setSettings(await api.updatePreferences(nextPrefs));
+    } catch (err) {
+      showToast(String(err));
+    }
   };
 
   const handleUpdateProfileCustom = async (profile: ProfileCustomization) => {

@@ -176,7 +176,7 @@ export function BigScreenView({
       data-pad-skip
       onClick={() => setTab(id)}
       className={`px-4 h-9 rounded-full text-sm font-semibold transition ${
-        tab === id ? "bg-white text-zinc-950" : "text-white/60 hover:text-white"
+        tab === id ? "bg-accent text-zinc-950" : "text-white/60 hover:text-white"
       }`}
     >
       {label}

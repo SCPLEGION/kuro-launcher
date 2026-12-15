@@ -258,7 +258,7 @@ export function CapturesView({
 
   const chip = (active: boolean) =>
     `h-8 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition shrink-0 ${
-      active ? "bg-white text-zinc-950" : "bg-black/50 text-white/70 hover:text-white hover:bg-black/70"
+      active ? "bg-accent text-zinc-950" : "bg-black/50 text-white/70 hover:text-white hover:bg-black/70"
     }`;
   const totalSize = captures.reduce((s, c) => s + c.size_bytes, 0);
   const bufferPct = replayStatus.replay_duration > 0
@@ -567,7 +567,7 @@ export function CapturesView({
                         onClick={() => setTrimMode((t) => !t)}
                         title={pick("Découper le clip", "Trim the clip", "Recortar el clip", "Clip zuschneiden", "Przytnij klip")}
                         className={`h-10 px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-medium transition ${
-                          trimMode ? "bg-white text-zinc-950" : "bg-white/[0.08] hover:bg-white/[0.16] text-white/85 hover:text-white"
+                          trimMode ? "bg-accent text-zinc-950" : "bg-white/[0.08] hover:bg-white/[0.16] text-white/85 hover:text-white"
                         }`}
                       >
                         <Scissors className="w-4 h-4" strokeWidth={1.85} />

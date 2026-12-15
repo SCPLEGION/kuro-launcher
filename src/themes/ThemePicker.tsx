@@ -36,7 +36,7 @@ export function ThemeList() {
   const themes = useThemeEntries().filter((t) => t.pluginId || ctl.unlocked);
   const row = (active: boolean) =>
     `w-full text-left rounded-xl px-4 py-3 transition-colors ${
-      active ? "bg-white text-zinc-950" : "bg-white/[0.05] text-white hover:bg-white/[0.09]"
+      active ? "bg-accent text-zinc-950" : "bg-white/[0.05] text-white hover:bg-white/[0.09]"
     }`;
   return (
     <div className="flex flex-col gap-2">

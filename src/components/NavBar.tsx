@@ -61,7 +61,7 @@ export function NavBar({
                 <motion.span
                   layoutId="nav-pill"
                   transition={{ type: "spring", stiffness: 460, damping: 36 }}
-                  className="absolute inset-0 rounded-full bg-white"
+                  className="absolute inset-0 rounded-full bg-accent"
                 />
               )}
               <span className="relative">{item.label}</span>

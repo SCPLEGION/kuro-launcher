@@ -625,7 +625,7 @@ export function LibraryGrid({
 
   const chip = (active: boolean) =>
     `h-8 px-3.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-      active ? "bg-white text-zinc-950" : "bg-black/50 text-white/70 hover:text-white hover:bg-black/70"
+      active ? "bg-accent text-zinc-950" : "bg-black/50 text-white/70 hover:text-white hover:bg-black/70"
     }`;
   const countOf = (id: FilterKind) =>
     id === "all"
@@ -654,7 +654,7 @@ export function LibraryGrid({
   const bannerRunning = banner ? runningGameIds.has(banner.id) : false;
   const tool = (active: boolean) =>
     `w-8 h-8 rounded-full flex items-center justify-center transition ${
-      active ? "bg-white text-zinc-950" : "text-white/60 hover:text-white"
+      active ? "bg-accent text-zinc-950" : "text-white/60 hover:text-white"
     }`;
 
   const latest = useRef({ onSelectGame, onClose, onPlayGame, onStopGame, onToggleFavorite, onChangeCollections, onSetCover, pickCover, hoverSoon });
@@ -783,7 +783,7 @@ export function LibraryGrid({
                   onClick={() => setMoreOpen((o) => !o)}
                   title={pick("Plus de filtres et collections", "More filters and collections", "Más filtros y colecciones", "Mehr Filter und Sammlungen", "Więcej filtrów i kolekcji")}
                   className={`h-8 min-w-8 px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-xs font-semibold transition ${
-                    moreOpen ? "bg-white text-zinc-950" : "bg-black/50 text-white/70 hover:text-white hover:bg-black/70"
+                    moreOpen ? "bg-accent text-zinc-950" : "bg-black/50 text-white/70 hover:text-white hover:bg-black/70"
                   }`}
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -897,7 +897,7 @@ export function LibraryGrid({
                     type="button"
                     onClick={() => setSort(s.id)}
                     className={`px-3 h-7 rounded-full text-xs font-medium transition ${
-                      sort === s.id ? "bg-white text-zinc-950 font-semibold" : "text-white/60 hover:text-white"
+                      sort === s.id ? "bg-accent text-zinc-950 font-semibold" : "text-white/60 hover:text-white"
                     }`}
                   >
                     {s.label}
@@ -923,7 +923,7 @@ export function LibraryGrid({
                   onClick={onToggleShowUninstalled}
                   title={pick("Jeux non installés", "Uninstalled games", "Juegos no instalados", "Nicht installierte Spiele", "Niezainstalowane gry")}
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition ${
-                    showUninstalled ? "bg-white text-zinc-950" : "bg-black/50 text-white/60 hover:text-white"
+                    showUninstalled ? "bg-accent text-zinc-950" : "bg-black/50 text-white/60 hover:text-white"
                   }`}
                 >
                   <Download className={`w-4 h-4 ${loadingUninstalled ? "animate-bounce" : ""}`} />
