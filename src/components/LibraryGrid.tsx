@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Download, Gamepad2, ImagePlus, LayoutGrid, List, Play, Plus, RotateCcw, RotateCw, Rows3, Search, Square, Star, X } from "lucide-react";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
@@ -49,6 +49,88 @@ type CardProps = Parameters<typeof LibraryCardInner>[0];
  * ref, so a skipped re-render never calls a stale handler. */
 const PAGE = 48;
 const CHUNK = 16;
+
+// Grid geometry, matching gap-x-6 / gap-y-7 and the old minmax(150px, 1fr) columns.
+const GAP_X = 24;
+const GAP_Y = 28;
+const MIN_COL = 150;
+const OVERSCAN_ROWS = 2;
+
+/**
+ * Renders only the rows of `items` near the scroller's viewport (all cards have
+ * the same height), so a 500+ game library paints a few dozen cards, not all.
+ */
+function VirtualGrid<T>({
+  items,
+  scroller,
+  render,
+}: {
+  items: T[];
+  scroller: RefObject<HTMLDivElement | null>;
+  render: (item: T) => ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [rowH, setRowH] = useState(0);
+  const [range, setRange] = useState<[number, number]>([0, 4]);
+  const cols = Math.max(1, Math.floor((width + GAP_X) / (MIN_COL + GAP_X)));
+  const rows = Math.ceil(items.length / cols);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Row height = a rendered card's height (it follows the column width) + the gap.
+  useLayoutEffect(() => {
+    const card = ref.current?.querySelector<HTMLElement>("[data-pad-card]");
+    if (!card) return;
+    const h = card.offsetHeight + GAP_Y;
+    if (Math.abs(h - rowH) > 0.5) setRowH(h);
+  });
+
+  useEffect(() => {
+    const sc = scroller.current;
+    if (!sc || !rowH) return;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = ref.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+      const a = Math.max(0, Math.floor(-top / rowH) - OVERSCAN_ROWS);
+      const b = Math.min(rows, Math.ceil((sc.clientHeight - top) / rowH) + OVERSCAN_ROWS);
+      setRange((r) => (r[0] === a && r[1] === b ? r : [a, b]));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    sc.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      sc.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [scroller, rowH, rows, cols]);
+
+  const [a, b] = rowH ? [Math.min(range[0], rows), Math.max(Math.min(range[1], rows), Math.min(range[0], rows))] : [0, Math.min(rows, 4)];
+  return (
+    <div ref={ref} style={{ height: rowH ? Math.max(0, rows * rowH - GAP_Y) : undefined }}>
+      <div
+        className="grid gap-x-6 gap-y-7"
+        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, transform: `translateY(${a * rowH}px)` }}
+      >
+        {items.slice(a * cols, b * cols).map(render)}
+      </div>
+    </div>
+  );
+}
 
 const LibraryCard = memo(LibraryCardInner, (a: CardProps, b: CardProps) =>
   a.game === b.game &&
@@ -140,8 +222,6 @@ function LibraryCardInner({
       }}
       onFocus={onHover}
       className="group cursor-pointer flex flex-col rounded-xl focus:outline-none"
-      // Offscreen cards skip layout and paint until scrolled near
-      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 300px" }}
     >
       <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-white/[0.04] transition-[transform,box-shadow] duration-200 group-hover:scale-[1.04] group-hover:shadow-[0_18px_40px_rgba(0,0,0,0.7)] group-focus:scale-[1.04] group-focus:shadow-[0_18px_40px_rgba(0,0,0,0.7)]">
         {src ? (
@@ -307,11 +387,10 @@ function LibraryCardInner({
       <span className="mt-2.5 text-[13px] leading-normal font-medium text-white/65 group-hover:text-white truncate transition-colors">
         {game.name}
       </span>
-      {isUninstalledSteam && (
-        <span className="text-[10px] text-amber-300/80 truncate">
-          {pick("Non téléchargé", "Not downloaded", "No descargado", "Nicht heruntergeladen")}
-        </span>
-      )}
+      {/* Always present so every card has the same height (VirtualGrid rows). */}
+      <span className="h-[15px] text-[10px] leading-[15px] text-amber-300/80 truncate">
+        {isUninstalledSteam && pick("Non téléchargé", "Not downloaded", "No descargado", "Nicht heruntergeladen", "Nie pobrano")}
+      </span>
     </div>
   );
 }
@@ -446,6 +525,8 @@ export function LibraryGrid({
   }, [grouped, filteredGames, collections, activeCollection, search, pick]);
 
   // Big libraries: first screenful at once, the rest in idle chunks (below).
+  const scroller = useRef<HTMLDivElement>(null);
+  // List view: rows mount in idle chunks (the grid is virtualized instead).
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [filter, sort, search, grouped, activeCollection, displayMode]);
   const shownSections = useMemo(() => {
@@ -460,12 +541,12 @@ export function LibraryGrid({
   const hasMore = limit < totalCount;
   // Mount the rest in small idle chunks right away, so nothing is created while scrolling.
   useEffect(() => {
-    if (!hasMore) return;
+    if (!hasMore || displayMode !== "list") return;
     const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 16));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
     const id = ric(() => setLimit((n) => n + CHUNK));
     return () => cancel(id);
-  }, [hasMore, limit]);
+  }, [hasMore, limit, displayMode]);
 
   const filters = useMemo<{ id: FilterKind; label: string }[]>(() => {
     const present = new Set<GameSource>(games.map((g) => g.source));
@@ -610,7 +691,7 @@ export function LibraryGrid({
       </div>
 
       <div className="relative flex flex-col flex-1 min-h-0">
-        <div onScroll={onGridScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10 [&[data-scrolling]_*]:pointer-events-none">
+        <div ref={scroller} onScroll={onGridScroll} className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-[4vw] pb-10 [&[data-scrolling]_*]:pointer-events-none">
           {/* Hovered game, presented like the home hero */}
           {banner && (
             <div className="pt-[6vh] pb-8 min-h-[34vh] flex flex-col justify-end items-start">
@@ -878,7 +959,7 @@ export function LibraryGrid({
             </div>
           ) : displayMode === "grid" ? (
             <div className="flex flex-col gap-7 pb-4">
-              {shownSections.map((sec) => (
+              {sections.map((sec) => (
                 <section
                   key={sec.id}
                   onDragOver={(e) => {
@@ -914,7 +995,7 @@ export function LibraryGrid({
                   {sec.name && (
                     <h3 className="mb-3 text-base font-semibold text-white/85">
                       {sec.name}
-                      <span className="ml-2 text-sm font-medium text-white/35 tabular-nums">{sec.total}</span>
+                      <span className="ml-2 text-sm font-medium text-white/35 tabular-nums">{sec.games.length}</span>
                       {sec.id === "__rest" && collections.length > 0 && (
                         <span className="ml-3 text-xs font-normal text-white/35">
                           {pick(
@@ -928,13 +1009,15 @@ export function LibraryGrid({
                       )}
                     </h3>
                   )}
-                  {sec.total === 0 && (
+                  {sec.games.length === 0 && (
                     <div className="h-28 rounded-2xl border-2 border-dashed border-white/10 flex items-center justify-center text-xs text-white/35">
                       {pick("Déposez des jeux ici", "Drop games here", "Suelta juegos aquí", "Spiele hier ablegen", "Upuść gry tutaj")}
                     </div>
                   )}
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-7">
-                    {sec.games.map((game) => (
+                  <VirtualGrid
+                    items={sec.games}
+                    scroller={scroller}
+                    render={(game) => (
                       <LibraryCard
                         key={game.id}
                         game={game}
@@ -954,8 +1037,8 @@ export function LibraryGrid({
                         onChangeCover={onSetCover ? () => void latest.current.pickCover(game.id) : undefined}
                         onResetCover={onSetCover ? () => void latest.current.onSetCover?.(game.id, "") : undefined}
                       />
-                    ))}
-                  </div>
+                    )}
+                  />
                 </section>
               ))}
             </div>
