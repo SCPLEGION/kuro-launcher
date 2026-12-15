@@ -140,6 +140,8 @@ export const api = {
   getSettings: () => invoke<AppSettings>("get_settings"),
   getPlugins: () => invoke<PluginInfo[]>("get_plugins"),
   getGamepadStatus: () => invoke<boolean>("get_gamepad_status"),
+  steamGridDbGet: <T,>(apiKey: string, path: string) => invoke<T>("steamgriddb_get", { apiKey, path }),
+  setTrayRecent: (games: { id: string; name: string }[]) => invoke<void>("set_tray_recent", { games }),
   saveCollections: (collections: GameCollection[]) =>
     invoke<AppSettings>("save_collections", { collections }),
   updateGamepadSettings: (enabled: boolean, homeShortcut: boolean) =>

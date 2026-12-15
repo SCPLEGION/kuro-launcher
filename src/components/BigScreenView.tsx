@@ -25,6 +25,8 @@ interface BigScreenViewProps {
   onStop: (game: Game) => void;
   onToggleFavorite: (game: Game) => void;
   onExit: () => void;
+  /** Mouse hover focuses the card; off, only a click or controller/keyboard focus does. */
+  hoverSelect?: boolean;
 }
 
 /** Fullscreen, controller-first library: one focused game on top, shelves below. */
@@ -37,6 +39,7 @@ export function BigScreenView({
   onStop,
   onToggleFavorite,
   onExit,
+  hoverSelect = false,
 }: BigScreenViewProps) {
   const { pick, lang } = useI18n();
   const [tab, setTab] = useState<"home" | "library">("home");
@@ -149,7 +152,7 @@ export function BigScreenView({
           pointAt();
           e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
         }}
-        onMouseEnter={pointAt}
+        onMouseEnter={hoverSelect ? pointAt : undefined}
         onClick={() => selectCard(game)}
         title={game.name}
         className={`group relative shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-zinc-900 outline-none transition-[transform,box-shadow] duration-200 ${

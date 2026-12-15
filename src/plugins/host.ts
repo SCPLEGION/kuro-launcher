@@ -8,6 +8,7 @@ import type { Game, ViewMode } from "../types";
 import type { ThemeEntry } from "../themes/registry";
 import type { DevTheme } from "../themes/types";
 import { guard } from "./PluginBoundary";
+import { BUILTIN_PLUGINS } from "./builtin";
 import {
   PLUGIN_API_VERSION,
   type ActivateFn,
@@ -61,9 +62,22 @@ interface Snapshot {
   /** Plugin id → load error. */
   errors: Record<string, string>;
   loaded: string[];
+  /** Built-in plugins the user turned off. */
+  builtinOff: string[];
 }
 
-let snap: Snapshot = { tabs: [], settings: [], topBar: [], overhauls: [], errors: {}, loaded: [] };
+const BUILTIN_OFF_KEY = "kuro.builtinPlugins.off";
+
+function readBuiltinOff(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(BUILTIN_OFF_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+let snap: Snapshot = { tabs: [], settings: [], topBar: [], overhauls: [], errors: {}, loaded: [], builtinOff: readBuiltinOff() };
 const listeners = new Set<() => void>();
 
 function update(patch: (s: Snapshot) => Partial<Snapshot>) {
@@ -95,6 +109,8 @@ const EMPTY_STATE: LauncherState = {
   selectedGame: null,
   activeView: "hero",
   language: "en",
+  customCovers: {},
+  customHeroes: {},
 };
 
 let launcherState = EMPTY_STATE;
@@ -106,6 +122,8 @@ export interface HostActions {
   openDetails: (game: Game) => void;
   navigate: (view: ViewMode) => void;
   toast: (message: string) => void;
+  setCover: (game: Game, url: string) => Promise<void>;
+  setHero: (game: Game, url: string) => Promise<void>;
 }
 
 let launcherActions: HostActions | null = null;
@@ -131,7 +149,9 @@ export function syncLauncher(next: LauncherState, actions: HostActions) {
     prev.runningGameIds === next.runningGameIds &&
     prev.selectedGame === next.selectedGame &&
     prev.activeView === next.activeView &&
-    prev.language === next.language
+    prev.language === next.language &&
+    prev.customCovers === next.customCovers &&
+    prev.customHeroes === next.customHeroes
   ) {
     return;
   }
@@ -344,6 +364,14 @@ function makeContext(info: { id: string; name: string; version: string; dir: str
       openDetails: (g) => call("openDetails", g),
       navigate: (view) => launcherActions?.navigate(view),
       toast: (message) => launcherActions?.toast(String(message)),
+      setCover: async (g, url) => {
+        const game = resolveGame(g);
+        if (game && launcherActions) await launcherActions.setCover(game, String(url));
+      },
+      setHero: async (g, url) => {
+        const game = resolveGame(g);
+        if (game && launcherActions) await launcherActions.setHero(game, String(url));
+      },
     },
 
     storage: storageFor(id),
@@ -358,7 +386,19 @@ function makeContext(info: { id: string; name: string; version: string; dir: str
   };
 }
 
-async function load(id: string, info: { name: string; version: string; dir: string }) {
+/** Built-in plugins ship with Kuro and are on until the user turns them off. */
+export function setBuiltinEnabled(id: string, enabled: boolean): Promise<unknown> {
+  const off = snap.builtinOff.filter((x) => x !== id).concat(enabled ? [] : [id]);
+  try {
+    localStorage.setItem(BUILTIN_OFF_KEY, JSON.stringify(off));
+  } catch {
+    // Storage unavailable: the choice lasts until restart
+  }
+  update(() => ({ builtinOff: off }));
+  return syncPlugins();
+}
+
+async function load(id: string, info: { name: string; version: string; dir: string }, builtin?: ActivateFn) {
   const entry: Loaded = { disposers: [] };
   loaded.set(id, entry);
   const fail = (err: unknown) => {
@@ -366,18 +406,21 @@ async function load(id: string, info: { name: string; version: string; dir: stri
     update((s) => ({ errors: { ...s.errors, [id]: err instanceof Error ? err.message : String(err) } }));
   };
   try {
-    const src = await api.readUserPlugin(id);
-    if (src.style) entry.disposers.push(addStyle(id, src.style));
-    const blob = new Blob([`${src.code}\n//# sourceURL=kuro-plugin://${id}/main.js`], { type: "text/javascript" });
-    const url = URL.createObjectURL(blob);
-    let mod: { default?: ActivateFn; activate?: ActivateFn };
-    try {
-      mod = await import(/* @vite-ignore */ url);
-    } finally {
-      URL.revokeObjectURL(url);
+    let activate = builtin;
+    if (!activate) {
+      const src = await api.readUserPlugin(id);
+      if (src.style) entry.disposers.push(addStyle(id, src.style));
+      const blob = new Blob([`${src.code}\n//# sourceURL=kuro-plugin://${id}/main.js`], { type: "text/javascript" });
+      const url = URL.createObjectURL(blob);
+      let mod: { default?: ActivateFn; activate?: ActivateFn };
+      try {
+        mod = await import(/* @vite-ignore */ url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      activate = mod.activate ?? mod.default;
+      if (typeof activate !== "function") throw new Error("the entry file must export an `activate` function (or a default one)");
     }
-    const activate = mod.activate ?? mod.default;
-    if (typeof activate !== "function") throw new Error("the entry file must export an `activate` function (or a default one)");
     const cleanup = await activate(makeContext({ id, ...info }, entry));
     if (typeof cleanup === "function") entry.disposers.push(cleanup);
     update((s) => ({ loaded: [...s.loaded.filter((x) => x !== id), id] }));
@@ -401,7 +444,7 @@ function unload(id: string) {
   if (entry) entry.disposers = [];
   // Ends the plugin's native process too (it restarts on the next call).
   nativeHandlers.delete(id);
-  if (entry) void api.nativePluginStop(id).catch(() => {});
+  if (entry && !BUILTIN_PLUGINS.some((b) => b.id === id)) void api.nativePluginStop(id).catch(() => {});
   update((s) => {
     const errors = { ...s.errors };
     delete errors[id];
@@ -416,12 +459,19 @@ function unload(id: string) {
 export function syncPlugins(reload = false): Promise<unknown> {
   queue = queue.then(async () => {
     const list = await api.listUserPlugins().catch(() => []);
-    const wanted = new Map(list.filter((p) => p.enabled && !p.error).map((p) => [p.id, p]));
+    // A user plugin can't take a built-in's id.
+    const isBuiltin = (id: string) => BUILTIN_PLUGINS.some((b) => b.id === id);
+    const wanted = new Map<string, { name: string; version: string; dir: string; activate?: ActivateFn }>(
+      list.filter((p) => p.enabled && !p.error && !isBuiltin(p.id)).map((p) => [p.id, p])
+    );
+    for (const b of BUILTIN_PLUGINS) {
+      if (!snap.builtinOff.includes(b.id)) wanted.set(b.id, { name: b.name, version: b.version, dir: "", activate: b.activate });
+    }
     for (const id of [...loaded.keys()]) {
-      if (reload || !wanted.has(id)) unload(id);
+      if (!wanted.has(id) || (reload && !isBuiltin(id))) unload(id);
     }
     for (const [id, p] of wanted) {
-      if (!loaded.has(id)) await load(id, { name: p.name, version: p.version, dir: p.dir });
+      if (!loaded.has(id)) await load(id, { name: p.name, version: p.version, dir: p.dir }, p.activate);
     }
   });
   return queue;

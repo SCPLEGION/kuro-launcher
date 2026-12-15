@@ -2234,6 +2234,34 @@ export function SettingsView({
                     <div>
                       <div className="text-sm font-semibold text-white">
                         {pick(
+                          "Sélectionner au survol",
+                          "Select on hover",
+                          "Seleccionar al pasar el ratón",
+                          "Beim Überfahren auswählen",
+                          "Zaznaczaj po najechaniu"
+                        )}
+                      </div>
+                      <div className="text-xs text-white/50 mt-0.5">
+                        {pick(
+                          "Survoler un jeu le sélectionne dans la bibliothèque et le mode plein écran",
+                          "Hovering a game selects it in the library and fullscreen mode",
+                          "Pasar el ratón sobre un juego lo selecciona en la biblioteca y el modo pantalla completa",
+                          "Überfahren wählt ein Spiel in der Bibliothek und im Vollbildmodus aus",
+                          "Najechanie na grę zaznacza ją w bibliotece i trybie pełnoekranowym"
+                        )}
+                      </div>
+                    </div>
+                    <CorbelSwitch
+                      on={settings.hover_select ?? false}
+                      label={pick("Sélectionner au survol", "Select on hover", "Seleccionar al pasar el ratón", "Beim Überfahren auswählen", "Zaznaczaj po najechaniu")}
+                      onChange={(next) => void onUpdatePreferences({ hover_select: next })}
+                    />
+                  </div>
+
+                  <div className="border-t border-white/10 pt-4 flex items-center justify-between gap-4">
+                    <div>
+                      <div className="text-sm font-semibold text-white">
+                        {pick(
                           "Masquer les jeux jamais lancés (liste rapide)",
                           "Hide unplayed games (quick list)",
                           "Ocultar juegos nunca jugados (lista rápida)",

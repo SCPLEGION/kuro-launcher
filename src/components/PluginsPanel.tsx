@@ -5,6 +5,7 @@ import { api } from "../lib/tauri";
 import { useI18n } from "../lib/i18n";
 import { CorbelSwitch } from "./SettingsView";
 import { CommunityPluginsPanel } from "../plugins/CommunityPluginsPanel";
+import { BuiltinPluginsPanel } from "../plugins/BuiltinPluginsPanel";
 
 const OS_LABELS: Record<string, string> = {
   windows: "Windows",
@@ -181,6 +182,8 @@ export function PluginsPanel({ onPluginsChanged }: { onPluginsChanged: () => voi
       })}
 
       {error && <p className="text-xs text-amber-300">{error}</p>}
+
+      <BuiltinPluginsPanel />
 
       <CommunityPluginsPanel />
     </div>

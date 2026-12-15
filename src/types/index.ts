@@ -146,6 +146,7 @@ export interface LauncherPreferences {
   reduced_motion: boolean;
   default_sort: LibrarySortMode;
   hide_unplayed_quick: boolean;
+  hover_select?: boolean;
   minimize_on_launch: boolean;
   process_poll_secs: number;
   language?: AppLanguage;
@@ -176,6 +177,7 @@ export interface AppSettings {
   reduced_motion: boolean;
   default_sort: LibrarySortMode;
   hide_unplayed_quick: boolean;
+  hover_select?: boolean;
   minimize_on_launch: boolean;
   process_poll_secs: number;
   language?: AppLanguage;

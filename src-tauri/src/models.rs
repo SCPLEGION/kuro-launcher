@@ -291,6 +291,9 @@ pub struct AppSettings {
     pub language: String,
     #[serde(default)]
     pub hide_unplayed_quick: bool,
+    /// Hovering a game card selects it (swaps the backdrop / focus). Off by default.
+    #[serde(default)]
+    pub hover_select: bool,
     #[serde(default)]
     pub minimize_on_launch: bool,
     #[serde(default = "default_poll_secs")]
@@ -376,6 +379,7 @@ impl Default for AppSettings {
             default_sort: default_sort(),
             language: default_language(),
             hide_unplayed_quick: false,
+            hover_select: false,
             minimize_on_launch: false,
             process_poll_secs: default_poll_secs(),
             auto_update: true,
@@ -411,6 +415,8 @@ pub struct PreferencesPayload {
     pub reduced_motion: bool,
     pub default_sort: String,
     pub hide_unplayed_quick: bool,
+    #[serde(default)]
+    pub hover_select: bool,
     pub minimize_on_launch: bool,
     pub process_poll_secs: u32,
     #[serde(default = "default_language")]

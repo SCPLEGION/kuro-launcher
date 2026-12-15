@@ -199,6 +199,8 @@ pub fn run() {
             commands::set_streamable_account,
             commands::get_pc_games,
             commands::set_custom_cover,
+            commands::steamgriddb_get,
+            tray::set_tray_recent,
             commands::get_game_install_info,
             commands::get_protondb_summary,
             commands::open_link,

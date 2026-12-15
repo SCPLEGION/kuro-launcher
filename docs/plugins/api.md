@@ -177,6 +177,8 @@ seconds behind the real process. A handler that throws is logged and skipped.
 | `openDetails(game)` | Opens the game details window. |
 | `navigate(view)` | `"hero"`, `"library"`, `"captures"`, `"settings"` or `"plugin:<id>/<tab>"`. |
 | `toast(message)` | Shows a notification. |
+| `setCover(game, url)` | Sets the library cover: an `https://` URL or a local image path. `""` restores the original. Returns a promise. |
+| `setHero(game, url)` | Same for the wide background art (Start page, details). |
 
 ### LauncherState
 
@@ -187,6 +189,8 @@ seconds behind the real process. A handler that throws is logged and skipped.
 | `selectedGame` | `Game \| null` |
 | `activeView` | `ViewMode` |
 | `language` | `"fr" \| "en" \| "es" \| "de" \| "pl"` |
+| `customCovers` | `Record<string, string>`: game id → cover the user picked |
+| `customHeroes` | `Record<string, string>`: game id → background the user picked |
 
 ### Game
 

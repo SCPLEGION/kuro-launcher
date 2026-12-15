@@ -50,6 +50,8 @@ const ACCENT_RGB: Record<string, string> = {
 
 // Settings (charts, plugins…) and Captures (video editor) are most of the UI
 // code: split out so startup only parses the home screen, then preloaded once idle.
+const EMPTY_IMAGES: Record<string, string> = {};
+
 const loadSettingsView = () => import("./components/SettingsView");
 const loadCapturesView = () => import("./components/CapturesView");
 const SettingsView = lazy(() => loadSettingsView().then((m) => ({ default: m.SettingsView })));
@@ -681,6 +683,7 @@ export default function App() {
       default_sort: patch.default_sort ?? settings.default_sort ?? "recent",
       hide_unplayed_quick:
         patch.hide_unplayed_quick ?? settings.hide_unplayed_quick ?? false,
+      hover_select: patch.hover_select ?? settings.hover_select ?? false,
       minimize_on_launch:
         patch.minimize_on_launch ?? settings.minimize_on_launch ?? false,
       process_poll_secs: patch.process_poll_secs ?? settings.process_poll_secs ?? 3,
@@ -798,6 +801,20 @@ export default function App() {
       showToast(
         `${pick("Erreur Discord", "Discord error", "Error de Discord", "Discord-Fehler")}: ${String(err)}`
       );
+    }
+  };
+
+  const handleSetCustomCover = async (gameId: string, url: string) => {
+    try {
+      setSettings(await api.setCustomCover(gameId, url));
+      await loadLibrary();
+      showToast(
+        url
+          ? pick("Image du jeu mise à jour", "Game image updated", "Imagen del juego actualizada", "Spielbild aktualisiert", "Zaktualizowano obraz gry")
+          : pick("Image d'origine restaurée", "Original image restored", "Imagen original restaurada", "Originalbild wiederhergestellt", "Przywrócono oryginalny obraz")
+      );
+    } catch (err) {
+      showToast(String(err));
     }
   };
 
@@ -1254,7 +1271,15 @@ export default function App() {
   // Community plugins read the launcher through this bridge (src/plugins/host.ts).
   useEffect(() => {
     syncLauncher(
-      { games: sortedGames, runningGameIds, selectedGame, activeView: viewMode, language: lang },
+      {
+        games: sortedGames,
+        runningGameIds,
+        selectedGame,
+        activeView: viewMode,
+        language: lang,
+        customCovers: settings.custom_covers ?? EMPTY_IMAGES,
+        customHeroes: settings.custom_heroes ?? EMPTY_IMAGES,
+      },
       {
         play: (g) => void handlePlay(g),
         stop: (g) => void handleStop(g),
@@ -1265,9 +1290,45 @@ export default function App() {
           setViewMode(mode);
         },
         toast: showToast,
+        setCover: (g, url) => handleSetCustomCover(g.id, url),
+        setHero: (g, url) => handleSetCustomHero(g.id, url),
       }
     );
   });
+
+  // Tray menu: "Recent games" launches, the quick links open a page.
+  const trayActions = useRef({ games: sortedGames, play: handlePlay, navigate: (_: ViewMode) => {} });
+  trayActions.current = {
+    games: sortedGames,
+    play: handlePlay,
+    navigate: (mode) => {
+      if (mode === "library") setLibraryFilter("all");
+      setViewMode(mode);
+    },
+  };
+  useEffect(() => {
+    const unlisten = listen<{ action: "play"; id: string } | { action: "navigate"; view: ViewMode }>("tray-action", ({ payload }) => {
+      const t = trayActions.current;
+      if (payload.action === "navigate") t.navigate(payload.view);
+      else {
+        const game = t.games.find((g) => g.id === payload.id);
+        if (game) void t.play(game);
+      }
+    });
+    return () => void unlisten.then((fn) => fn());
+  }, []);
+  const trayRecent = useMemo(
+    () =>
+      sortedGames
+        .filter((g) => g.last_played > 0)
+        .sort((a, b) => b.last_played - a.last_played)
+        .slice(0, 8)
+        .map((g) => ({ id: g.id, name: g.name })),
+    [sortedGames]
+  );
+  useEffect(() => {
+    void api.setTrayRecent(trayRecent).catch(() => {});
+  }, [trayRecent]);
 
   // A plugin tab that disappears (plugin turned off) sends the user home.
   useEffect(() => {
@@ -1463,6 +1524,7 @@ export default function App() {
           {viewMode === "library" && !ThemeLibrary && (
             <Suspense key="library" fallback={null}>
             <LibraryGrid
+              hoverSelect={settings.hover_select ?? false}
               games={sortedGames}
               uninstalledGames={showUninstalledSteam ? uninstalledSteamGames : []}
               showUninstalled={showUninstalledSteam}
@@ -1490,19 +1552,7 @@ export default function App() {
               onRefresh={() => void loadLibrary()}
               refreshing={refreshingLibrary}
               customCoverIds={customCoverIds}
-              onSetCover={async (gameId, url) => {
-                try {
-                  setSettings(await api.setCustomCover(gameId, url));
-                  await loadLibrary();
-                  showToast(
-                    url
-                      ? pick("Image du jeu mise à jour", "Game image updated", "Imagen del juego actualizada", "Spielbild aktualisiert", "Zaktualizowano obraz gry")
-                      : pick("Image d'origine restaurée", "Original image restored", "Imagen original restaurada", "Originalbild wiederhergestellt", "Przywrócono oryginalny obraz")
-                  );
-                } catch (err) {
-                  showToast(String(err));
-                }
-              }}
+              onSetCover={handleSetCustomCover}
             />
             </Suspense>
           )}
@@ -1732,6 +1782,7 @@ export default function App() {
           <AnimatePresence>
             {bigScreen && (
               <BigScreenView
+                hoverSelect={settings.hover_select ?? false}
                 games={sortedGames}
                 collections={settings.collections ?? []}
                 runningGameIds={runningGameIds}

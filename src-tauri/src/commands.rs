@@ -1260,6 +1260,7 @@ pub fn update_preferences(
     settings.reduced_motion = preferences.reduced_motion;
     settings.default_sort = preferences.default_sort;
     settings.hide_unplayed_quick = preferences.hide_unplayed_quick;
+    settings.hover_select = preferences.hover_select;
     settings.minimize_on_launch = preferences.minimize_on_launch;
     settings.process_poll_secs = preferences.process_poll_secs.clamp(2, 15);
     settings.auto_update = preferences.auto_update;
@@ -1269,6 +1270,7 @@ pub fn update_preferences(
     };
     crate::i18n::set_language(&settings.language);
     save_settings_to_disk(&app, &settings)?;
+    crate::tray::refresh(&app);
     Ok(settings)
 }
 
@@ -2065,6 +2067,40 @@ pub fn set_custom_cover(app: AppHandle, game_id: String, cover_url: String) -> R
     }
     save_settings_to_disk(&app, &settings)?;
     Ok(settings)
+}
+
+/// GET on the SteamGridDB API for the built-in covers plugin (the API sends no
+/// CORS headers, so the webview can't call it directly). `path` is relative to
+/// `/api/v2`, e.g. `/search/autocomplete/portal` or `/grids/game/123?dimensions=600x900`.
+#[tauri::command]
+pub async fn steamgriddb_get(api_key: String, path: String) -> Result<serde_json::Value, String> {
+    let key = api_key.trim();
+    if key.is_empty() {
+        return Err(crate::tr!("Clé API SteamGridDB manquante", "Missing SteamGridDB API key"));
+    }
+    if !path.starts_with('/') || path.contains("..") || path.contains("://") {
+        return Err(format!("Invalid SteamGridDB path: {path}"));
+    }
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client
+        .get(format!("https://www.steamgriddb.com/api/v2{path}"))
+        .bearer_auth(key)
+        .header("User-Agent", concat!("Kuro-Launcher/", env!("CARGO_PKG_VERSION")))
+        .send()
+        .await
+        .map_err(|e| crate::tr!("SteamGridDB injoignable: {e}", "Couldn't reach SteamGridDB: {e}"))?;
+    let status = resp.status();
+    if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
+        return Err(crate::tr!("Clé API SteamGridDB refusée", "SteamGridDB rejected the API key"));
+    }
+    // 404 = no game / no images: the API still answers with JSON ({success:false}).
+    if !status.is_success() && status != reqwest::StatusCode::NOT_FOUND {
+        return Err(format!("SteamGridDB HTTP {status}"));
+    }
+    resp.json().await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]

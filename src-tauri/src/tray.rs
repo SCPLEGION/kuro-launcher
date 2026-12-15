@@ -1,11 +1,33 @@
-use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Emitter, Manager, Wry};
 
 use crate::capture;
+use crate::i18n::pick as t;
 use crate::storage::load_settings;
 
 const TRAY_ID: &str = "kuro-tray";
+const RECENT_MAX: usize = 8;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TrayGame {
+    pub id: String,
+    pub name: String,
+}
+
+/// Last played games, pushed by the frontend whenever its library changes.
+static RECENT: Mutex<Vec<TrayGame>> = Mutex::new(Vec::new());
+
+/// What a tray click asks the frontend to do (`tray-action` event).
+#[derive(Clone, Serialize)]
+#[serde(tag = "action", rename_all = "lowercase")]
+enum TrayAction<'a> {
+    Play { id: &'a str },
+    Navigate { view: &'a str },
+}
 
 pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let menu = build_menu(app)?;
@@ -33,17 +55,34 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let clips_on = load_settings(app).capture.clips_enabled;
+    let recent = RECENT.lock().map(|r| r.clone()).unwrap_or_default();
+    let recent_items = recent
+        .iter()
+        .map(|g| MenuItem::with_id(app, format!("play:{}", g.id), &g.name, true, None::<&str>))
+        .collect::<tauri::Result<Vec<_>>>()?;
+    let recent_refs: Vec<&dyn IsMenuItem<Wry>> = recent_items.iter().map(|i| i as &dyn IsMenuItem<Wry>).collect();
+    let recent_menu = Submenu::with_items(
+        app,
+        t(["Jeux récents", "Recent games", "Juegos recientes", "Zuletzt gespielt", "Ostatnie gry"]),
+        !recent_refs.is_empty(),
+        &recent_refs,
+    )?;
     Menu::with_items(
         app,
         &[
-            &MenuItem::with_id(app, "show", crate::tr!("Ouvrir Kuro", "Open Kuro"), true, None::<&str>)?,
+            &MenuItem::with_id(app, "show", t(["Ouvrir Kuro", "Open Kuro", "Abrir Kuro", "Kuro öffnen", "Otwórz Kuro"]), true, None::<&str>)?,
+            &recent_menu,
             &PredefinedMenuItem::separator(app)?,
-            &CheckMenuItem::with_id(app, "clips", crate::tr!("Clips activés", "Clipping enabled"), true, clips_on, None::<&str>)?,
-            &MenuItem::with_id(app, "save_clip", crate::tr!("Sauvegarder un clip", "Save clip"), clips_on, None::<&str>)?,
-            &MenuItem::with_id(app, "screenshot", crate::tr!("Prendre un screenshot", "Take screenshot"), true, None::<&str>)?,
-            &MenuItem::with_id(app, "captures", crate::tr!("Ouvrir le dossier des captures", "Open captures folder"), true, None::<&str>)?,
+            &MenuItem::with_id(app, "nav:library", t(["Bibliothèque", "Library", "Biblioteca", "Bibliothek", "Biblioteka"]), true, None::<&str>)?,
+            &MenuItem::with_id(app, "nav:captures", t(["Clips et captures", "Clips & captures", "Clips y capturas", "Clips & Aufnahmen", "Klipy i zrzuty"]), true, None::<&str>)?,
+            &MenuItem::with_id(app, "nav:settings", t(["Paramètres", "Settings", "Ajustes", "Einstellungen", "Ustawienia"]), true, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, "quit", crate::tr!("Quitter", "Quit"), true, None::<&str>)?,
+            &CheckMenuItem::with_id(app, "clips", t(["Clips activés", "Clipping enabled", "Clips activados", "Clips aktiviert", "Klipy włączone"]), true, clips_on, None::<&str>)?,
+            &MenuItem::with_id(app, "save_clip", t(["Sauvegarder un clip", "Save clip", "Guardar clip", "Clip speichern", "Zapisz klip"]), clips_on, None::<&str>)?,
+            &MenuItem::with_id(app, "screenshot", t(["Prendre un screenshot", "Take screenshot", "Hacer captura", "Screenshot aufnehmen", "Zrób zrzut ekranu"]), true, None::<&str>)?,
+            &MenuItem::with_id(app, "captures", t(["Ouvrir le dossier des captures", "Open captures folder", "Abrir carpeta de capturas", "Aufnahmeordner öffnen", "Otwórz folder nagrań"]), true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "quit", t(["Quitter", "Quit", "Salir", "Beenden", "Zamknij"]), true, None::<&str>)?,
         ],
     )
 }
@@ -55,7 +94,30 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
+/// Replaces the "Recent games" submenu; the menu is rebuilt only when it changed.
+#[tauri::command]
+pub fn set_tray_recent(app: AppHandle, games: Vec<TrayGame>) {
+    let games: Vec<TrayGame> = games.into_iter().take(RECENT_MAX).collect();
+    {
+        let Ok(mut recent) = RECENT.lock() else { return };
+        if *recent == games {
+            return;
+        }
+        *recent = games;
+    }
+    refresh(&app);
+}
+
 fn handle_menu(app: &AppHandle, id: &str) {
+    if let Some(game) = id.strip_prefix("play:") {
+        let _ = app.emit("tray-action", TrayAction::Play { id: game });
+        return;
+    }
+    if let Some(view) = id.strip_prefix("nav:") {
+        show_main(app);
+        let _ = app.emit("tray-action", TrayAction::Navigate { view });
+        return;
+    }
     match id {
         "show" => show_main(app),
         "clips" => {

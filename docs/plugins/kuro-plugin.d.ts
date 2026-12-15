@@ -43,6 +43,10 @@ declare module "kuro-plugin" {
     activeView: ViewMode;
     /** "fr" | "en" | "es" | "de" | "pl" */
     language: string;
+    /** Game id → cover the user picked (https URL or local path). */
+    customCovers: Readonly<Record<string, string>>;
+    /** Game id → background art the user picked. */
+    customHeroes: Readonly<Record<string, string>>;
   }
 
   export interface PluginEvents {
@@ -193,6 +197,10 @@ declare module "kuro-plugin" {
       openDetails(game: GameRef): void;
       navigate(view: ViewMode): void;
       toast(message: string): void;
+      /** Sets the library cover (https URL or local image path); "" restores the original. */
+      setCover(game: GameRef, url: string): Promise<void>;
+      /** Same for the wide background art. */
+      setHero(game: GameRef, url: string): Promise<void>;
     };
     storage: PluginStorage;
     addStyle(css: string): Dispose;

@@ -16,6 +16,10 @@ export interface LauncherState {
   selectedGame: Game | null;
   activeView: ViewMode;
   language: string;
+  /** Game id → cover the user picked (https URL or local path). */
+  customCovers: Readonly<Record<string, string>>;
+  /** Game id → background art the user picked. */
+  customHeroes: Readonly<Record<string, string>>;
 }
 
 export type GameRef = Game | string;
@@ -27,6 +31,10 @@ export interface LauncherActions {
   openDetails: (game: GameRef) => void;
   navigate: (view: ViewMode) => void;
   toast: (message: string) => void;
+  /** Sets the game's library cover (https URL or local image path); "" restores the original. */
+  setCover: (game: GameRef, url: string) => Promise<void>;
+  /** Same for the wide background art shown on the Start page and details. */
+  setHero: (game: GameRef, url: string) => Promise<void>;
 }
 
 export interface PluginEvents {
