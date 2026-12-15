@@ -139,7 +139,7 @@ function LibraryCardInner({
         e.dataTransfer.effectAllowed = "move";
       }}
       onFocus={onHover}
-      className={`group cursor-pointer flex flex-col rounded-xl focus:outline-none ${isUninstalledSteam ? "opacity-75 hover:opacity-100" : ""}`}
+      className="group cursor-pointer flex flex-col rounded-xl focus:outline-none"
     >
       <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-white/[0.04] transition-[transform,box-shadow] duration-200 group-hover:scale-[1.04] group-hover:shadow-[0_18px_40px_rgba(0,0,0,0.7)] group-focus:scale-[1.04] group-focus:shadow-[0_18px_40px_rgba(0,0,0,0.7)]">
         {src ? (
@@ -152,7 +152,7 @@ function LibraryCardInner({
             // a library of 1000+ games doesn't fetch and decode everything at once.
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover"
+            className={`w-full h-full object-cover ${isUninstalledSteam ? "opacity-75 group-hover:opacity-100" : ""}`}
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-zinc-900/80">
@@ -176,7 +176,7 @@ function LibraryCardInner({
         )}
 
         {/* Subtle hover vignette */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent invisible group-hover:visible group-focus:visible" />
 
         {/* Uninstalled Steam badge */}
         {isUninstalledSteam && (
@@ -190,12 +190,12 @@ function LibraryCardInner({
           gameId={game.id}
           collections={collections}
           onChange={onChangeCollections}
-          className="absolute top-2.5 right-11 transition-opacity duration-200 opacity-0 group-hover:opacity-100 group-focus:opacity-100 focus-within:opacity-100"
+          className="absolute top-2.5 right-11 invisible group-hover:visible group-focus:visible focus-within:visible"
         />
 
         {/* Change the cover image */}
         {onChangeCover && (
-          <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity duration-200">
+          <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1 invisible group-hover:visible group-focus:visible">
             <button
               type="button"
               data-pad-skip
@@ -241,10 +241,10 @@ function LibraryCardInner({
               ? pick("Retirer des favoris", "Remove from favorites", "Quitar de favoritos", "Aus Favoriten entfernen", "Usuń z ulubionych")
               : pick("Ajouter aux favoris", "Add to favorites", "Añadir a favoritos", "Zu Favoriten hinzufügen", "Dodaj do ulubionych")
           }
-          className={`absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center transition-opacity duration-200 ${
+          className={`absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center ${
             game.is_favorite
-              ? "bg-black/60 text-amber-400 opacity-100"
-              : "bg-black/50 text-white/75 hover:text-white opacity-0 group-hover:opacity-100 group-focus:opacity-100"
+              ? "bg-black/60 text-amber-400"
+              : "bg-black/50 text-white/75 hover:text-white invisible group-hover:visible group-focus:visible"
           }`}
         >
           <Star
@@ -280,7 +280,7 @@ function LibraryCardInner({
               `Non téléchargé — cliquer pour installer ${game.name} sur Steam`,
               `Not downloaded — click to install ${game.name} on Steam`
             )}
-            className="absolute bottom-2.5 right-2.5 h-8 px-3 rounded-full bg-black/85 border border-white/20 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-lg hover:bg-white hover:text-zinc-950 transition-colors"
+            className="absolute bottom-2.5 right-2.5 h-8 px-3 rounded-full bg-black/85 border border-white/20 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 hover:bg-white hover:text-zinc-950 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{pick("Installer", "Install", "Instalar", "Installieren")}</span>
@@ -295,7 +295,7 @@ function LibraryCardInner({
               onPlay();
             }}
             title={`${pick("Lancer", "Launch", "Iniciar", "Starten", "Uruchom")} ${game.name}`}
-            className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-lg opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus:opacity-100 group-focus:translate-y-0 transition-all duration-200 hover:scale-105"
+            className="absolute bottom-2.5 right-2.5 w-9 h-9 rounded-full bg-white text-zinc-950 flex items-center justify-center shadow-lg invisible group-hover:visible group-focus:visible hover:scale-105"
           >
             <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
           </button>
