@@ -47,7 +47,8 @@ type CardProps = Parameters<typeof LibraryCardInner>[0];
 /** Cards re-render only when what they show changes. Their callbacks are
  * fresh closures each parent render, but they go through the grid's latest-props
  * ref, so a skipped re-render never calls a stale handler. */
-const PAGE = 60;
+const PAGE = 48;
+const CHUNK = 16;
 
 const LibraryCard = memo(LibraryCardInner, (a: CardProps, b: CardProps) =>
   a.game === b.game &&
@@ -139,8 +140,6 @@ function LibraryCardInner({
       }}
       onFocus={onHover}
       className={`group cursor-pointer flex flex-col rounded-xl focus:outline-none ${isUninstalledSteam ? "opacity-75 hover:opacity-100" : ""}`}
-      // Offscreen cards skip layout and paint until scrolled near
-      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 300px" }}
     >
       <div className="relative aspect-[2/3] rounded-xl overflow-hidden bg-white/[0.04] transition-[transform,box-shadow] duration-200 group-hover:scale-[1.04] group-hover:shadow-[0_18px_40px_rgba(0,0,0,0.7)] group-focus:scale-[1.04] group-focus:shadow-[0_18px_40px_rgba(0,0,0,0.7)]">
         {src ? (
@@ -149,7 +148,7 @@ function LibraryCardInner({
             alt={game.name}
             onError={() => setImgIdx((prev) => prev + 1)}
             draggable={false}
-            // Cards mount in pages ahead of the scroll, so fetch art right away
+            // Cards are all mounted shortly after opening; fetch art right away
             // instead of waiting for the card to reach the viewport.
             decoding="async"
             className="w-full h-full object-cover"
@@ -443,7 +442,7 @@ export function LibraryGrid({
     return out;
   }, [grouped, filteredGames, collections, activeCollection, search, pick]);
 
-  // Big libraries: mount cards in pages as the grid scrolls instead of all at once.
+  // Big libraries: first screenful at once, the rest in idle chunks (below).
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [filter, sort, search, grouped, activeCollection, displayMode]);
   const shownSections = useMemo(() => {
@@ -456,18 +455,13 @@ export function LibraryGrid({
   }, [sections, limit]);
   const totalCount = sections.reduce((n, sec) => n + sec.games.length, 0);
   const hasMore = limit < totalCount;
-  const sentinel = useRef<HTMLDivElement>(null);
+  // Mount the rest in small idle chunks right away, so nothing is created while scrolling.
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !hasMore) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setLimit((n) => n + PAGE);
-      },
-      { root: el.closest(".overflow-y-auto"), rootMargin: "3000px 0px" }
-    );
-    io.observe(el);
-    return () => io.disconnect();
+    if (!hasMore) return;
+    const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 16));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = ric(() => setLimit((n) => n + CHUNK));
+    return () => cancel(id);
   }, [hasMore, limit]);
 
   const filters = useMemo<{ id: FilterKind; label: string }[]>(() => {
@@ -1089,7 +1083,6 @@ export function LibraryGrid({
               ])}
             </div>
           )}
-          {hasMore && <div ref={sentinel} aria-hidden="true" className="h-px" />}
           </div>
         </div>
       </div>

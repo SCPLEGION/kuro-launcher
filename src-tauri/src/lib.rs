@@ -67,6 +67,17 @@ pub fn run() {
         )
         .setup(|app| {
             let handle = app.handle().clone();
+            // Linux: WebKitGTK's default cache model is tuned for browsers (back/forward page
+            // cache, big decoded-image cache). A one-page app doesn't need it.
+            #[cfg(target_os = "linux")]
+            if let Some(w) = tauri::Manager::get_webview_window(app, "main") {
+                let _ = w.with_webview(|wv| {
+                    use webkit2gtk::{CacheModel, WebContextExt, WebViewExt};
+                    if let Some(ctx) = wv.inner().context() {
+                        ctx.set_cache_model(CacheModel::DocumentViewer);
+                    }
+                });
+            }
             let settings = storage::load_settings(&handle);
             i18n::set_language(&settings.language);
             let _ = capture::sync_global_shortcuts(&handle, &settings.capture);

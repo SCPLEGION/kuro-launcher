@@ -119,7 +119,7 @@ fn is_excluded_tool(appid: &str, name: &str) -> bool {
 pub fn steam_cdn_urls(appid: &str) -> (String, String, String, String) {
     let base = format!("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{appid}");
     (
-        format!("{base}/library_hero_2x.jpg"),
+        format!("{base}/library_hero.jpg"),
         format!("{base}/logo.png"),
         // 600x900, not _2x (1200x1800): covers show at ~150-300 px and the
         // bigger file made the library stutter while decoding on scroll.
@@ -143,12 +143,13 @@ fn classify_art_file(name_lower: &str, path: &Path, slots: &mut ArtSlots) {
     let p_str = || path.to_string_lossy().to_string();
     match name_lower {
         "library_hero.jpg" | "library_hero.png" => {
+            slots.hero = Some(p_str());
+        }
+        // 1x (1920 wide) wins over 2x: a decoded 2x hero is ~19 MB of RAM.
+        "library_hero_2x.jpg" | "library_hero_2x.png" => {
             if slots.hero.is_none() {
                 slots.hero = Some(p_str());
             }
-        }
-        "library_hero_2x.jpg" | "library_hero_2x.png" => {
-            slots.hero = Some(p_str());
         }
         "logo.png" | "library_logo.png" => {
             if slots.logo.is_none() {
