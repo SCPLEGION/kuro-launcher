@@ -60,13 +60,19 @@ fn thumb_path(dir: &Path, src: &Path, width: u32) -> Option<PathBuf> {
 }
 
 fn generate(src: &Path, dst: &Path, width: u32) -> Result<(), String> {
-    let (w, _) = image::image_dimensions(src).map_err(|e| e.to_string())?;
+    // Steam's cache has PNGs named .jpg: sniff the format instead of trusting the extension.
+    let reader = || -> Result<image::ImageReader<std::io::BufReader<fs::File>>, String> {
+        image::ImageReader::open(src)
+            .and_then(|r| r.with_guessed_format())
+            .map_err(|e| e.to_string())
+    };
+    let (w, _) = reader()?.into_dimensions().map_err(|e| e.to_string())?;
     if w <= width {
         // Already small: reuse the original by copying so the cache lookup stays uniform
         fs::copy(src, dst).map_err(|e| e.to_string())?;
         return Ok(());
     }
-    let img = image::open(src).map_err(|e| e.to_string())?;
+    let img = reader()?.decode().map_err(|e| e.to_string())?;
     let thumb = img.thumbnail(width, u32::MAX);
     let tmp = dst.with_extension("tmp");
     if dst.extension().and_then(|e| e.to_str()) == Some("png") {

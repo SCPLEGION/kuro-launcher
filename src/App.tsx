@@ -380,6 +380,7 @@ export default function App() {
     // Thumbnails finished generating in the background: swap them in without the refresh spinner
     const unlistenThumbs = listen("thumbs-updated", () => {
       void api.getGames().then(setGames).catch(() => {});
+      void api.getUninstalledSteamGames().then(setUninstalledSteamGames).catch(() => {});
     });
 
     // Clipping toggled from the tray menu.

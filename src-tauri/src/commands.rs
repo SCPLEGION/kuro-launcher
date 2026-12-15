@@ -2655,8 +2655,20 @@ pub async fn get_uninstalled_steam_games(app: AppHandle) -> Vec<Game> {
         }
     }
 
+    let steam_path = crate::steam_local::detect_steam_path();
     for g in &mut owned {
         g.is_favorite = fav_set.contains(&g.id);
+        // Web API results only carry CDN art; Steam usually has it on disk already.
+        if let Some(sp) = &steam_path {
+            let (hero, logo, cover, icon) = crate::steam_local::find_local_steam_art(sp, &g.id);
+            for (slot, local) in [(&mut g.hero_url, hero), (&mut g.logo_url, logo), (&mut g.cover_url, cover), (&mut g.icon_url, icon)] {
+                if let Some(local) = local {
+                    *slot = local;
+                }
+            }
+        }
+        g.cover_url = crate::thumbs::cached_or_queue(&app, &g.cover_url, crate::thumbs::COVER_WIDTH);
+        g.icon_url = crate::thumbs::cached_or_queue(&app, &g.icon_url, crate::thumbs::ICON_WIDTH);
     }
     owned.sort_by(|a, b| {
         b.last_played
