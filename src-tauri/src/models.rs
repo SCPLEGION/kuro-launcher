@@ -311,6 +311,9 @@ pub struct AppSettings {
     /// Optional plugins turned on by the user (see plugins.rs).
     #[serde(default)]
     pub enabled_plugins: Vec<String>,
+    /// Community plugins turned on by the user (see user_plugins.rs).
+    #[serde(default)]
+    pub enabled_user_plugins: Vec<String>,
     /// Controller navigation in the launcher UI.
     #[serde(default = "default_true")]
     pub gamepad_enabled: bool,
@@ -377,6 +380,7 @@ impl Default for AppSettings {
             game_boost_profiles: HashMap::new(),
             game_launch_args: HashMap::new(),
             enabled_plugins: Vec::new(),
+            enabled_user_plugins: Vec::new(),
             gamepad_enabled: true,
             gamepad_home_shortcut: true,
             collections: Vec::new(),

@@ -26,6 +26,7 @@ mod protect;
 mod storage;
 mod thumbs;
 mod tray;
+mod user_plugins;
 mod valorant;
 mod vdf;
 mod watcher;
@@ -122,6 +123,10 @@ pub fn run() {
             save_settings,
             get_plugins,
             set_plugin_enabled,
+            user_plugins::list_user_plugins,
+            user_plugins::set_user_plugin_enabled,
+            user_plugins::read_user_plugin,
+            user_plugins::open_user_plugins_folder,
             get_gamepad_status,
             update_gamepad_settings,
             update_preferences,
