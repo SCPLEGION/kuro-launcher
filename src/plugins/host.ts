@@ -67,7 +67,8 @@ function subscribe(l: () => void) {
 }
 
 export function usePluginRegistry(): Snapshot {
-  return useSyncExternalStore(subscribe, () => snap);
+  const get = () => snap;
+  return useSyncExternalStore(subscribe, get, get);
 }
 
 export const getPluginRegistry = () => snap;
@@ -150,6 +151,7 @@ function useLauncherState(): LauncherState {
       stateListeners.add(l);
       return () => stateListeners.delete(l);
     },
+    () => launcherState,
     () => launcherState
   );
 }
