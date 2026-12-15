@@ -40,4 +40,4 @@ libc = "0.2"
 [dependencies.image]
 version = "0.25"
 default-features = false
-features = ["jpeg", "png", "webp"]
+features = ["jpeg", "png", "webp", "tiff", "gif"]

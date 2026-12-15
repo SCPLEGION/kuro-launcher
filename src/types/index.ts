@@ -15,6 +15,7 @@ export type GameSource =
   | "gog"
   | "xbox"
   | "roblox"
+  | "cartridges"
   | "hoyo"
   | "prism"
   | "curseforge"

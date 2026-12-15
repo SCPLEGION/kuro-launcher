@@ -1,5 +1,6 @@
 mod bench;
 mod capture;
+mod cartridges;
 mod commands;
 mod diagnostics;
 mod discord_rpc;

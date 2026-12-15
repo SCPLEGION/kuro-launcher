@@ -113,6 +113,10 @@ pub fn library_fingerprint() -> u64 {
             paths.push(home.join(rel));
         }
     }
+    #[cfg(target_os = "linux")]
+    for dir in crate::cartridges::data_dirs() {
+        paths.push(dir.join("games"));
+    }
 
     let secs = |m: &fs::Metadata| {
         m.modified()

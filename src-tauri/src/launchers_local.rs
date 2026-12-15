@@ -2161,13 +2161,15 @@ pub fn scan_other_launcher_games() -> Vec<Game> {
     games.extend(scan_xbox_games());
     games.extend(scan_roblox_games());
     games.extend(scan_hoyo_games());
+    #[cfg(target_os = "linux")]
+    games.extend(crate::cartridges::scan_games());
     games
 }
 
 pub fn is_external_launcher_source(source: &str) -> bool {
     matches!(
         source,
-        "riot" | "battlenet" | "ubisoft" | "gog" | "ea" | "rockstar" | "recomp" | "xbox" | "roblox" | "hoyo"
+        "riot" | "battlenet" | "ubisoft" | "gog" | "ea" | "rockstar" | "recomp" | "xbox" | "roblox" | "hoyo" | "cartridges"
     )
 }
 
@@ -2183,6 +2185,7 @@ pub fn is_external_launcher_id(id: &str) -> bool {
         || id.starts_with("xbox_")
         || id.starts_with("roblox_")
         || id.starts_with("hoyo_")
+        || id.starts_with(crate::cartridges::ID_PREFIX)
 }
 
 pub fn is_ignored_launcher_helper(proc_name: &str) -> bool {
@@ -2298,6 +2301,10 @@ pub fn launch_external_launcher_game(
 
     if source == "hoyo" {
         return launch_hoyo_game(exe_path, &extra_tokens);
+    }
+
+    if source == "cartridges" {
+        return crate::cartridges::launch(id.strip_prefix(crate::cartridges::ID_PREFIX).unwrap_or(id));
     }
 
     if source == "recomp" {

@@ -343,7 +343,7 @@ pub fn platform_info() -> PlatformInfo {
         let wayland_only = std::env::var_os("WAYLAND_DISPLAY").is_some() && std::env::var_os("DISPLAY").is_none();
         return PlatformInfo {
             os: "linux",
-            launchers: vec!["steam", "epic", "gog", "recomp", "roblox", "local"],
+            launchers: vec!["steam", "epic", "gog", "recomp", "roblox", "cartridges", "local"],
             hyperboost: true,
             timer_resolution: false,
             directx: false,
