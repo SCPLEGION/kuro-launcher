@@ -149,7 +149,8 @@ function LibraryCardInner({
             alt={game.name}
             onError={() => setImgIdx((prev) => prev + 1)}
             draggable={false}
-            loading="lazy"
+            // Cards mount in pages ahead of the scroll, so fetch art right away
+            // instead of waiting for the card to reach the viewport.
             decoding="async"
             className="w-full h-full object-cover"
           />
@@ -463,7 +464,7 @@ export function LibraryGrid({
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) setLimit((n) => n + PAGE);
       },
-      { root: el.closest(".overflow-y-auto"), rootMargin: "1200px 0px" }
+      { root: el.closest(".overflow-y-auto"), rootMargin: "3000px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
