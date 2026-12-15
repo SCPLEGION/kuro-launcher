@@ -121,7 +121,9 @@ pub fn steam_cdn_urls(appid: &str) -> (String, String, String, String) {
     (
         format!("{base}/library_hero_2x.jpg"),
         format!("{base}/logo.png"),
-        format!("{base}/library_600x900_2x.jpg"),
+        // 600x900, not _2x (1200x1800): covers show at ~150-300 px and the
+        // bigger file made the library stutter while decoding on scroll.
+        format!("{base}/library_600x900.jpg"),
         format!("{base}/header.jpg"),
     )
 }
@@ -235,7 +237,8 @@ pub fn find_local_steam_art(
         }
     }
 
-    let cover = slots.cover_2x.or(slots.cover_1x).or(slots.cover_cap);
+    // 1x first: the 2x art is 4x the pixels for a card that never shows them.
+    let cover = slots.cover_1x.or(slots.cover_2x).or(slots.cover_cap);
     let icon = slots.icon_hdr.or(slots.icon_std);
     (slots.hero, slots.logo, cover, icon)
 }
