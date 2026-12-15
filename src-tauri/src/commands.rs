@@ -117,6 +117,8 @@ pub fn library_fingerprint() -> u64 {
     for dir in crate::cartridges::data_dirs() {
         paths.push(dir.join("games"));
     }
+    #[cfg(target_os = "linux")]
+    paths.extend(crate::an_anime::config_paths());
 
     let secs = |m: &fs::Metadata| {
         m.modified()

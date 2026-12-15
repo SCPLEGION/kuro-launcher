@@ -1,5 +1,6 @@
 mod bench;
 mod capture;
+mod an_anime;
 mod cartridges;
 mod commands;
 mod diagnostics;

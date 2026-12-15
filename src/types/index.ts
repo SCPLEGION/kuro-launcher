@@ -17,6 +17,7 @@ export type GameSource =
   | "roblox"
   | "cartridges"
   | "hoyo"
+  | "kurogames"
   | "prism"
   | "curseforge"
   | "modrinth"
